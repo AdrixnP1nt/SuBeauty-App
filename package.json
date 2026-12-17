@@ -12,6 +12,6 @@
     "typescript": "^5.6.3"
   },
   "overrides": {
-    "react-native-svg": "15.11.2"
+    "react-native-svg": "15.16.2"
   }
 }
