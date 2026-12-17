@@ -8,3 +8,6 @@ apps/*/.env
 apps/*/.env.local
 supabase/.temp/
 .DS_Store
+# Archivos JS compilados por tsc en las carpetas de código fuente
+apps/salon-app/app/**/*.js
+apps/salon-app/src/**/*.js
