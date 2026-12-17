@@ -23,7 +23,7 @@
     "expo-router": "~4.0.11",
     "expo-secure-store": "~14.0.0",
     "expo-status-bar": "~2.0.0",
-    "query-string": "^10.0.0",
+    "query-string": "^8.2.0",
     "react": "18.3.1",
     "react-native": "0.76.9",
     "react-native-gesture-handler": "~2.20.2",
