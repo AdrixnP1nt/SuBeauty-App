@@ -10,6 +10,10 @@
       "android": {
         "buildType": "apk",
         "gradleCommand": ":app:assembleDebug"
+      },
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "https://jmkplkfmhkotiuhxzwoj.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_-ve3oWvcZAUp9klrDYQOeQ_Uus1vwLW"
       }
     },
     "preview": {

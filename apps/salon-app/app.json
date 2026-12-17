@@ -9,7 +9,7 @@
     "orientation": "portrait",
     "scheme": "subeauty",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
+    "newArchEnabled": false,
     "splash": {
       "backgroundColor": "#1E1B18",
       "resizeMode": "contain"
