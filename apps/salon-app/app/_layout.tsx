@@ -1,23 +1,38 @@
 import React, { useEffect } from 'react';
+import { ActivityIndicator, View } from 'react-native';
 import { Stack, Redirect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useSession, useMyProfile } from '../src/hooks/useAuth';
+import { useSession } from '../src/hooks/useAuth';
 import { registerForPush } from '../src/lib/notifications';
+import { colors } from '../src/theme';
 
-const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
+});
 
 function AuthGate({ children }: { children: React.ReactNode }) {
-  const { data: session, isLoading } = useSession();
-  useMyProfile();
+  const { data: session, isLoading, isError } = useSession();
 
   useEffect(() => {
-    if (session?.user) void registerForPush();
+    if (session?.user) {
+      registerForPush().catch(() => {});
+    }
   }, [session?.user?.id]);
 
-  if (isLoading) return null;
-  if (!session) return <Redirect href="/(auth)/login" />;
+  if (isLoading) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.cream }}>
+        <ActivityIndicator size="large" color={colors.gold} />
+      </View>
+    );
+  }
+
+  if (isError || !session) {
+    return <Redirect href="/(auth)/login" />;
+  }
+
   return <>{children}</>;
 }
 
