@@ -1,0 +1,14 @@
+{
+  "name": "subeauty-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "typecheck": "tsc -p packages/shared && tsc -p apps/salon-app",
+    "check:secrets": "powershell -ExecutionPolicy Bypass -File .agents/scripts/check-secrets.ps1",
+    "verify": "powershell -ExecutionPolicy Bypass -File .agents/scripts/verify-workspace.ps1"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3"
+  }
+}

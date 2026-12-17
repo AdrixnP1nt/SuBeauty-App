@@ -1,0 +1,10 @@
+node_modules/
+.expo/
+dist/
+*.tsbuildinfo
+.env
+.env.local
+apps/*/.env
+apps/*/.env.local
+supabase/.temp/
+.DS_Store

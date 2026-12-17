@@ -1,0 +1,31 @@
+{
+  "secret-leak-guard": {
+    "enabled": true,
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell -ExecutionPolicy Bypass -File .agents/scripts/check-secrets.ps1",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "workspace-health-check": {
+    "enabled": false,
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell -ExecutionPolicy Bypass -File .agents/scripts/verify-workspace.ps1",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

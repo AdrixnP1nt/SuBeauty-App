@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Workspace Health Check (SuBeautyAPP)",
+      "trigger": "Stop",
+      "description": "Ejecuta verify-workspace.ps1 al terminar cada ejecución del agente para validar estructura y compilación TypeScript del workspace.",
+      "action": {
+        "type": "command",
+        "command": "powershell -ExecutionPolicy Bypass -File .agents/scripts/verify-workspace.ps1",
+        "timeout": 120
+      }
+    }
+  ]
+}
