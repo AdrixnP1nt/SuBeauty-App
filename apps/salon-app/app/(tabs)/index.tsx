@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { formatGs } from '@subeauty/shared';
-import { ArrowDownCircle, CalendarPlus, Receipt } from 'lucide-react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { ScreenTemplate } from '../../src/components/ScreenTemplate';
 import { GsInput } from '../../src/components/GsInput';
 import { StatusBadge } from '../../src/components/StatusBadge';
@@ -81,9 +81,9 @@ export default function HomeScreen() {
       </View>
 
       <View style={styles.quickRow}>
-        <QuickAction icon={<CalendarPlus size={18} color={colors.gold} />} label="Agendar Turno" onPress={() => router.push('/(tabs)/agenda')} />
-        <QuickAction icon={<Receipt size={18} color={colors.income} />} label="Cobro Rápido" onPress={() => setQuickType('income')} />
-        <QuickAction icon={<ArrowDownCircle size={18} color={colors.expense} />} label="Nuevo Gasto" onPress={() => setQuickType('expense')} />
+        <QuickAction icon={<Ionicons name="add-circle-outline" size={18} color={colors.gold} />} label="Agendar Turno" onPress={() => router.push('/(tabs)/agenda')} />
+        <QuickAction icon={<Ionicons name="cash-outline" size={18} color={colors.income} />} label="Cobro Rápido" onPress={() => setQuickType('income')} />
+        <QuickAction icon={<Ionicons name="arrow-down-circle-outline" size={18} color={colors.expense} />} label="Nuevo Gasto" onPress={() => setQuickType('expense')} />
       </View>
 
       <SectionTitle text="Turnos de Hoy" />

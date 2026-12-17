@@ -6,16 +6,15 @@ const monorepoRoot = path.resolve(projectRoot, '../..');
 
 const config = getDefaultConfig(projectRoot);
 
-// Permite a Metro ver todo el monorepo (packages/shared, etc.)
+// Monorepo: Metro necesita ver packages/shared fuera de apps/salon-app
 config.watchFolders = [monorepoRoot];
 
-// Resuelve node_modules primero en la app, luego en la raíz del monorepo
 config.resolver.nodeModulesPaths = [
   path.resolve(projectRoot, 'node_modules'),
   path.resolve(monorepoRoot, 'node_modules'),
 ];
 
-// Alias directo para @subeauty/shared
+// Alias para @subeauty/shared
 config.resolver.extraNodeModules = {
   '@subeauty/shared': path.resolve(monorepoRoot, 'packages/shared/src/index.ts'),
 };
