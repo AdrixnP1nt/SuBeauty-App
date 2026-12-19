@@ -90,3 +90,6 @@ Estas reglas son absolutas. Se aplican en todo mensaje, sin excepción, sin impo
 - No "relajar" las reglas a medida que avanza la sesión.
 - Si el usuario pide algo que viola una regla (ej: "ponele comentarios"), seguir igual la regla salvo que modifique explícitamente este steering.
 - El único steering que puede sobreescribir estas reglas es una actualización explícita de este archivo por el usuario.
+- Regla espejo para agentes externos/Antigravity: `.agents/rules/07-token-optimization.md` (sincronizada).
+- En ciclos SDD/ODD, `reviewer_agent` puede ejecutar `flutter test --reporter compact` una sola vez y filtrar fallos. Fuera de QA/release, prohibido correr compiladores o tests.
+- En comandos PowerShell 5.1: filtrar siempre la salida (`Select-String`, `Select-Object -First N`, `--quiet`/`--no-color`).

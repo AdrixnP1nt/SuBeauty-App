@@ -51,6 +51,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(title: const Text('Crear cuenta'), backgroundColor: AppColors.carbon),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),

@@ -1,16 +1,19 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/models/models.dart';
+import '../../../core/providers/notification_provider.dart';
 import '../../../core/supabase/supabase_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/currency.dart';
 import '../../../core/utils/date_helpers.dart';
 import '../../../core/widgets/gs_input.dart';
 import '../../../core/widgets/status_badge.dart';
+import '../../finanzas/screens/finanzas_screen.dart' show monthTransactionsProvider;
+import '../../home/providers/home_providers.dart';
 
 final _selectedDayProvider = StateProvider<DateTime>((ref) => DateTime.now());
 
-final _appointmentsForDayProvider = FutureProvider.family<List<Appointment>, DateTime>((ref, day) async {
+final agendaAppointmentsForDayProvider = FutureProvider.family<List<Appointment>, DateTime>((ref, day) async {
   final start = startOfDay(day);
   final end = endOfDay(day);
   final res = await supabase
@@ -22,12 +25,12 @@ final _appointmentsForDayProvider = FutureProvider.family<List<Appointment>, Dat
   return (res as List).map((e) => Appointment.fromMap(e as Map<String, dynamic>)).toList();
 });
 
-final _clientsProvider = FutureProvider<List<Client>>((ref) async {
+final agendaClientsProvider = FutureProvider<List<Client>>((ref) async {
   final res = await supabase.from('clients').select().order('full_name');
   return (res as List).map((e) => Client.fromMap(e as Map<String, dynamic>)).toList();
 });
 
-final _servicesProvider = FutureProvider<List<Service>>((ref) async {
+final agendaServicesProvider = FutureProvider<List<Service>>((ref) async {
   final res = await supabase.from('services').select().eq('is_active', true).order('name');
   return (res as List).map((e) => Service.fromMap(e as Map<String, dynamic>)).toList();
 });
@@ -58,30 +61,70 @@ class _AgendaScreenState extends ConsumerState<AgendaScreen> {
 
   void _refresh() {
     final day = ref.read(_selectedDayProvider);
-    ref.invalidate(_appointmentsForDayProvider(day));
+    ref.invalidate(agendaAppointmentsForDayProvider(day));
+    ref.invalidate(todayAppointmentsProvider);
+  }
+
+  void _showMsg(String msg, {bool isError = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(msg),
+        backgroundColor: isError ? AppColors.expense : AppColors.income,
+      ),
+    );
   }
 
   Future<void> _book() async {
+    final parts = _hourCtrl.text.trim().split(':');
+    final h = parts.length == 2 ? int.tryParse(parts[0]) : null;
+    final m = parts.length == 2 ? int.tryParse(parts[1]) : null;
+    final dur = int.tryParse(_durCtrl.text.trim());
+    if (_clientId.isEmpty) {
+      _showMsg('Seleccioná una clienta.', isError: true);
+      return;
+    }
+    if (h == null || m == null || h < 0 || h > 23 || m < 0 || m > 59) {
+      _showMsg('Hora inválida. Usá formato HH:MM (ej. 09:30).', isError: true);
+      return;
+    }
+    if (dur == null || dur <= 0) {
+      _showMsg('La duración debe ser mayor a 0 minutos.', isError: true);
+      return;
+    }
+
     setState(() => _booking = true);
     try {
-      final parts = _hourCtrl.text.split(':');
-      final h = int.tryParse(parts[0]) ?? 9;
-      final m = int.tryParse(parts.length > 1 ? parts[1] : '0') ?? 0;
-      final dur = int.tryParse(_durCtrl.text) ?? 30;
       final day = ref.read(_selectedDayProvider);
       final starts = DateTime(day.year, day.month, day.day, h, m);
       final ends = starts.add(Duration(minutes: dur));
-      final profile = await supabase.from('profiles').select('id').eq('id', supabase.auth.currentUser!.id).single();
+      final user = supabase.auth.currentUser;
+      if (user == null) {
+        _showMsg('Sesión expirada. Iniciá sesión nuevamente.', isError: true);
+        return;
+      }
       await supabase.rpc('book_appointment_safe', params: {
         'p_client_id': _clientId,
-        'p_stylist_id': profile['id'],
+        'p_stylist_id': user.id,
         'p_starts_at': starts.toUtc().toIso8601String(),
         'p_ends_at': ends.toUtc().toIso8601String(),
-        'p_service_ids': _serviceIds,
-        'p_notes': _notesCtrl.text.isEmpty ? null : _notesCtrl.text,
+        'p_service_ids': _serviceIds.isEmpty ? null : _serviceIds,
+        'p_notes': _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
       });
       _refresh();
-      setState(() { _showBook = false; _clientId = ''; _serviceIds = []; });
+      await syncDailyAgendaNotifications();
+      if (mounted) {
+        setState(() {
+          _showBook = false;
+          _clientId = '';
+          _clientSearch = '';
+          _serviceIds = [];
+          _notesCtrl.clear();
+        });
+      }
+      _showMsg('Turno agendado.');
+    } catch (e) {
+      _showMsg('No se pudo agendar: $e', isError: true);
     } finally {
       if (mounted) setState(() => _booking = false);
     }
@@ -96,6 +139,14 @@ class _AgendaScreenState extends ConsumerState<AgendaScreen> {
         'p_amount_gs': amount,
       });
       _refresh();
+      ref.invalidate(pendingRemindersProvider);
+      ref.invalidate(activeDebtsProvider);
+      final now = DateTime.now();
+      ref.invalidate(monthTransactionsProvider(DateTime(now.year, now.month)));
+      await syncDailyAgendaNotifications();
+      _showMsg('Turno finalizado.');
+    } catch (e) {
+      _showMsg('No se pudo finalizar: $e', isError: true);
     } finally {
       if (mounted) setState(() { _loadingFinish = false; _finishing = null; });
     }
@@ -104,7 +155,7 @@ class _AgendaScreenState extends ConsumerState<AgendaScreen> {
   @override
   Widget build(BuildContext context) {
     final selectedDay = ref.watch(_selectedDayProvider);
-    final apptsAsync = ref.watch(_appointmentsForDayProvider(selectedDay));
+    final apptsAsync = ref.watch(agendaAppointmentsForDayProvider(selectedDay));
     final appts = apptsAsync.valueOrNull ?? [];
 
     return Scaffold(
@@ -127,7 +178,6 @@ class _AgendaScreenState extends ConsumerState<AgendaScreen> {
                     itemCount: 14,
                     separatorBuilder: (_, __) => const SizedBox(width: 8),
                     itemBuilder: (_, i) {
-                      final d = DateTime.now().add(Duration(days: i - DateTime.now().difference(startOfDay(DateTime.now())).inDays));
                       final d2 = startOfDay(DateTime.now()).add(Duration(days: i));
                       final selected = startOfDay(selectedDay) == startOfDay(d2);
                       return GestureDetector(
@@ -135,11 +185,18 @@ class _AgendaScreenState extends ConsumerState<AgendaScreen> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
-                            color: selected ? AppColors.gold : AppColors.cream,
+                            color: selected ? AppColors.gold : AppColors.carbonSoft.withAlpha(235),
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: AppColors.gold),
+                            border: Border.all(color: selected ? AppColors.goldSoft : AppColors.borderSubtle),
                           ),
-                          child: Text(formatDate(d2).substring(0, 5), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: selected ? AppColors.white : AppColors.textDark)),
+                          child: Text(
+                            formatDate(d2).substring(0, 5),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: selected ? AppColors.bgDeep : AppColors.ivory,
+                            ),
+                          ),
                         ),
                       );
                     },
@@ -147,7 +204,11 @@ class _AgendaScreenState extends ConsumerState<AgendaScreen> {
                 ),
                 const SizedBox(height: 12),
                 SizedBox(width: double.infinity, child: ElevatedButton.icon(
-                  onPressed: () => setState(() => _showBook = true),
+                  onPressed: () {
+                    ref.invalidate(agendaClientsProvider);
+                    ref.invalidate(agendaServicesProvider);
+                    setState(() => _showBook = true);
+                  },
                   icon: const Icon(Icons.add),
                   label: const Text('Agendar Turno'),
                 )),
@@ -202,7 +263,11 @@ class _AgendaScreenState extends ConsumerState<AgendaScreen> {
     if (_finishing != null) {
       return Container(
         padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 20),
-        decoration: const BoxDecoration(color: AppColors.cream, borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+        decoration: const BoxDecoration(
+          color: AppColors.carbonSoft,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border(top: BorderSide(color: AppColors.borderSubtle)),
+        ),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(child: Text('Finalizar: ${_finishing!.client?.displayName ?? ''}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
@@ -231,13 +296,17 @@ class _AgendaScreenState extends ConsumerState<AgendaScreen> {
     }
 
     if (_showBook) {
-      final clients = ref.watch(_clientsProvider).valueOrNull ?? [];
-      final services = ref.watch(_servicesProvider).valueOrNull ?? [];
+      final clients = ref.watch(agendaClientsProvider).valueOrNull ?? [];
+      final services = ref.watch(agendaServicesProvider).valueOrNull ?? [];
       final filtered = _clientSearch.isEmpty ? clients : clients.where((c) => c.displayName.toLowerCase().contains(_clientSearch.toLowerCase())).toList();
 
       return Container(
         padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 20),
-        decoration: const BoxDecoration(color: AppColors.cream, borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+        decoration: const BoxDecoration(
+          color: AppColors.carbonSoft,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border(top: BorderSide(color: AppColors.borderSubtle)),
+        ),
         child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [

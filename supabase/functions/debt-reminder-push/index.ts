@@ -1,15 +1,33 @@
-// Edge Function: recordatorios periodicos de deudas (Fase 2).
-// Deno. Secretos solo del lado servidor.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { normalizeSingle, sendFcmMessages } from '../_shared/fcm.ts';
 
-const supabase = createClient(
-  Deno.env.get('SUPABASE_URL')!,
-  Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
-);
+interface DebtRow {
+  id: string;
+  remaining_amount_gs: number;
+  reminder_interval_days: number | null;
+  clients: { full_name: string; user_id: string | null } | { full_name: string; user_id: string | null }[] | null;
+}
 
-const tz = 'America/Asuncion';
+interface ProfileTokenRow {
+  push_token: string | null;
+}
+
+function jsonResponse(payload: Record<string, unknown>, status = 200): Response {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
 
 Deno.serve(async () => {
+  const supabaseUrl = Deno.env.get('SUPABASE_URL');
+  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (!supabaseUrl || !serviceRoleKey) {
+    console.error(JSON.stringify({ fn: 'debt-reminder-push', event: 'missing_env' }));
+    return jsonResponse({ error: 'missing_env' }, 500);
+  }
+
+  const supabase = createClient(supabaseUrl, serviceRoleKey);
   const nowIso = new Date().toISOString();
 
   const { data: debts, error } = await supabase
@@ -19,44 +37,85 @@ Deno.serve(async () => {
     .not('next_reminder_at', 'is', null)
     .lte('next_reminder_at', nowIso);
 
-  if (error) return new Response(error.message, { status: 500 });
+  if (error) {
+    console.error(JSON.stringify({ fn: 'debt-reminder-push', event: 'debts_error', message: error.message }));
+    return jsonResponse({ error: 'debts_query_failed' }, 500);
+  }
 
+  const rows = (debts ?? []) as unknown as DebtRow[];
   let sent = 0;
-  for (const d of debts ?? []) {
-    const clientUserId = (d.clients as { user_id: string | null } | null)?.user_id;
+  let failed = 0;
+  let skipped = 0;
+  const errors: string[] = [];
+
+  for (const d of rows) {
+    const client = normalizeSingle(d.clients);
+    const clientUserId = client?.user_id ?? null;
+
     if (clientUserId) {
-      const { data: profile } = await supabase
+      const { data: profile, error: profileError } = await supabase
         .from('profiles')
         .select('push_token')
         .eq('id', clientUserId)
         .maybeSingle();
-      const token = (profile as { push_token: string | null } | null)?.push_token;
-      if (token) {
-        await fetch('https://exp.host/--/api/v2/push/send', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            to: token,
-            sound: 'default',
-            title: 'Recordatorio de pago',
-            body: `Tienes un saldo pendiente de Gs. ${d.remaining_amount_gs}`,
-          }),
-        });
-        sent++;
+
+      if (profileError) {
+        failed++;
+        errors.push(`profile_error_${d.id}`);
+      } else {
+        const token = (profile as ProfileTokenRow | null)?.push_token;
+        if (token) {
+          const result = await sendFcmMessages([
+            {
+              token,
+              title: 'Recordatorio de pago',
+              body: `Tienes un saldo pendiente de Gs. ${d.remaining_amount_gs}`,
+            },
+          ]);
+          sent += result.sent;
+          failed += result.failed;
+          if (result.skipped) skipped++;
+          errors.push(...result.errors);
+        }
       }
     }
 
     const next = new Date();
     next.setDate(next.getDate() + (d.reminder_interval_days ?? 3));
-    await supabase
+
+    const { error: updateError } = await supabase
       .from('debts')
       .update({ next_reminder_at: next.toISOString() })
       .eq('id', d.id);
-    await supabase.rpc('increment_debt_reminder_count', { p_debt_id: d.id });
+
+    if (updateError) {
+      errors.push(`debt_update_${d.id}`);
+    }
+
+    const { error: rpcError } = await supabase.rpc('increment_debt_reminder_count', {
+      p_debt_id: d.id,
+    });
+
+    if (rpcError) {
+      errors.push(`debt_rpc_${d.id}`);
+    }
   }
 
-  void tz;
-  return new Response(JSON.stringify({ processed: (debts ?? []).length, sent }), {
-    headers: { 'Content-Type': 'application/json' },
+  console.log(JSON.stringify({
+    fn: 'debt-reminder-push',
+    event: 'completed',
+    processed: rows.length,
+    sent,
+    failed,
+    skipped,
+    errors,
+  }));
+
+  return jsonResponse({
+    processed: rows.length,
+    sent,
+    failed,
+    skipped,
+    errors,
   });
 });

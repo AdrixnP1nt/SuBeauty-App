@@ -1,22 +1,26 @@
 ---
 name: supabase-db-workflow
 description: >-
-  Procedimiento para trabajar con el esquema PostgreSQL de SuBeautyAPP, políticas RLS,
-  RPC book_appointment_safe y Edge Functions de notificaciones (pg_cron).
+  Flujo para migraciones PostgreSQL, RLS, RPCs y Edge Functions (Deno + pg_cron) en SuBeautyAPP.
 ---
 
-# Skill: Flujo de Base de Datos y Backend Supabase
+# Skill: Base de Datos y Backend Supabase
 
-Usa esta skill cuando trabajes con migraciones SQL, RLS, RPCs o Edge Functions en `supabase/`.
-
-## Reglas del Esquema
-1. **Integridad de montos:** Todo campo monetario termina en `_gs` y usa tipo `bigint` (`>= 0` o `> 0`).
+1. **Esquema (`supabase/migrations/`):**
+   - Montos siempre sufijo `_gs` y tipo `bigint` (`>= 0` o `> 0`).
+   - Migraciones numeradas secuencialmente (`0006_...sql`).
 2. **Seguridad RLS:**
-   - Toda tabla nueva debe incluir `alter table ... enable row level security;`.
-   - Usar `public.get_my_role()` para evitar recursión en políticas sobre `profiles`.
-   - En Fase 2, `client` solo accede a registros donde `clients.user_id = auth.uid()`.
-3. **Creación de citas sin doble reserva:**
-   - Llamar siempre a `supabase.rpc('book_appointment_safe', { ... })` en lugar de `insert` directo cuando se agenda un turno.
-4. **Notificaciones Programadas (Fase 2):**
-   - `daily-agenda-push`: Edge Function invocada por `pg_cron` a las 07:30 (`America/Asuncion`).
-   - `debt-reminder-push`: Edge Function diaria que busca `debts` con `status IN ('open', 'partial')` y `next_reminder_at <= now()`, envía Push vía Expo Push API y actualiza `next_reminder_at`.
+   - Toda tabla nueva incluye `alter table ... enable row level security;`.
+   - Usar `public.get_my_role()` para evitar recursión en `profiles`.
+   - Solo `admin` administra `clients`, `services` y `admin_delete_all(table)`.
+3. **RPCs obligatorias:**
+   - `book_appointment_safe` (anti-solapamiento).
+   - `complete_appointment(id, status, amount_gs?)`.
+   - `apply_debt_payment(debt_id, amount_gs)`.
+   - `settle_payment_reminder(reminder_id)`.
+   - `convert_reminder_to_debt(reminder_id)`.
+4. **Edge Functions (`supabase/functions/`):**
+   - `daily-agenda-push` (07:30 `America/Asuncion`, formato exacto).
+   - `debt-reminder-push` (deudas `open`/`partial`).
+   - Logs JSON estructurados sin secretos ni PII innecesaria.
+5. **Seguridad cliente:** nunca exponer `service_role_key` fuera de Edge Functions/entorno seguro.

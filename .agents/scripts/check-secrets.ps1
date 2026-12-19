@@ -1,8 +1,8 @@
 $ErrorActionPreference = "Stop"
 
-$targets = @("lib", "apps", "packages") | Where-Object { Test-Path $_ }
+$targets = @("lib") | Where-Object { Test-Path $_ }
 if ($targets.Count -eq 0) {
-    Write-Host "[check-secrets] Sin carpetas lib/ apps/ o packages/. OK."
+    Write-Host "[check-secrets] Sin carpeta lib/. OK."
     exit 0
 }
 

@@ -16,7 +16,7 @@ class StatusBadge extends StatelessWidget {
           AppointmentStatus.noShow => 'No vino',
         },
         color: switch (s) {
-          AppointmentStatus.scheduled => AppColors.gold,
+          AppointmentStatus.scheduled => AppColors.goldSoft,
           AppointmentStatus.completed => AppColors.income,
           AppointmentStatus.cancelled => AppColors.textMuted,
           AppointmentStatus.noShow => AppColors.expense,
@@ -33,7 +33,7 @@ class StatusBadge extends StatelessWidget {
         color: switch (s) {
           PaymentStatus.paid => AppColors.income,
           PaymentStatus.unpaid => AppColors.textMuted,
-          PaymentStatus.reminder => AppColors.gold,
+          PaymentStatus.reminder => AppColors.goldSoft,
           PaymentStatus.debt => AppColors.expense,
         },
       );
@@ -46,7 +46,7 @@ class StatusBadge extends StatelessWidget {
         },
         color: switch (s) {
           DebtStatus.open => AppColors.expense,
-          DebtStatus.partial => AppColors.gold,
+          DebtStatus.partial => AppColors.goldSoft,
           DebtStatus.paid => AppColors.income,
         },
       );
@@ -54,12 +54,21 @@ class StatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        border: Border.all(color: color),
+        color: color.withAlpha(32),
+        border: Border.all(color: color.withAlpha(110), width: 1),
         borderRadius: BorderRadius.circular(999),
       ),
-      child: Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: color)),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.2,
+          color: color,
+        ),
+      ),
     );
   }
 }

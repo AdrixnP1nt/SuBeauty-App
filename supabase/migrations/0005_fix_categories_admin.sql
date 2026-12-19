@@ -1,6 +1,10 @@
 -- SuBeautyAPP: categorías sin duplicados + panel admin
 
 -- Agregar constraint UNIQUE en name si no existe
+DELETE FROM public.expense_categories a
+USING public.expense_categories b
+WHERE a.id > b.id AND a.name = b.name;
+
 DO $$
 BEGIN
   IF NOT EXISTS (
@@ -12,11 +16,6 @@ BEGIN
   END IF;
 END;
 $$;
-
--- Limpiar duplicados dejando solo la copia con el id menor
-DELETE FROM public.expense_categories a
-USING public.expense_categories b
-WHERE a.id > b.id AND a.name = b.name;
 
 -- Seed limpio
 INSERT INTO public.expense_categories (name, is_default) VALUES
@@ -49,13 +48,13 @@ BEGIN
     RAISE EXCEPTION 'Solo el administrador puede realizar esta acción';
   END IF;
   CASE p_table
-    WHEN 'appointments'    THEN DELETE FROM public.appointments;
-    WHEN 'transactions'    THEN DELETE FROM public.transactions;
-    WHEN 'clients'         THEN DELETE FROM public.clients;
-    WHEN 'services'        THEN DELETE FROM public.services;
-    WHEN 'payment_reminders' THEN DELETE FROM public.payment_reminders;
-    WHEN 'debts'           THEN DELETE FROM public.debts;
-    WHEN 'fin_notes'       THEN DELETE FROM public.fin_notes;
+    WHEN 'appointments'      THEN DELETE FROM public.appointments WHERE true;
+    WHEN 'transactions'      THEN DELETE FROM public.transactions WHERE true;
+    WHEN 'clients'           THEN DELETE FROM public.clients WHERE true;
+    WHEN 'services'          THEN DELETE FROM public.services WHERE true;
+    WHEN 'payment_reminders' THEN DELETE FROM public.payment_reminders WHERE true;
+    WHEN 'debts'             THEN DELETE FROM public.debts WHERE true;
+    WHEN 'fin_notes'         THEN DELETE FROM public.fin_notes WHERE true;
     ELSE RAISE EXCEPTION 'Tabla no permitida: %', p_table;
   END CASE;
 END;

@@ -5,13 +5,13 @@ create extension if not exists pg_cron;
 create extension if not exists pg_net;
 
 -- Programa daily-agenda-push a las 07:30 America/Asuncion (UTC 10:30, sin DST).
--- Descomentar tras reemplazar TU-PROYECTO por el ref real del proyecto Supabase:
+-- Descomentar tras desplegar Edge Functions y configurar app.service_role_key o Vault:
 -- select cron.schedule(
 --   'subeauty-daily-agenda-push',
 --   '30 10 * * *',
 --   $$
 --   select net.http_post(
---     url := 'https://TU-PROYECTO.supabase.co/functions/v1/daily-agenda-push',
+--     url := 'https://jmkplkfmhkotiuhxzwoj.supabase.co/functions/v1/daily-agenda-push',
 --     headers := jsonb_build_object('Authorization', 'Bearer ' || current_setting('app.service_role_key', true)),
 --     body := '{}'::jsonb
 --   );
@@ -24,7 +24,7 @@ create extension if not exists pg_net;
 --   '0 11 * * *',
 --   $$
 --   select net.http_post(
---     url := 'https://TU-PROYECTO.supabase.co/functions/v1/debt-reminder-push',
+--     url := 'https://jmkplkfmhkotiuhxzwoj.supabase.co/functions/v1/debt-reminder-push',
 --     headers := jsonb_build_object('Authorization', 'Bearer ' || current_setting('app.service_role_key', true)),
 --     body := '{}'::jsonb
 --   );

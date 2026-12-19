@@ -1,7 +1,5 @@
 import 'package:intl/intl.dart';
 
-const _tz = 'America/Asuncion';
-
 final _days = ['DOMINGO', 'LUNES', 'MARTES', 'MIÉRCOLES', 'JUEVES', 'VIERNES', 'SÁBADO'];
 
 String formatTime(DateTime dt) => DateFormat('HH:mm').format(dt.toLocal());

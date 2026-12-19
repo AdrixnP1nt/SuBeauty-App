@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../theme/app_theme.dart';
-import '../utils/currency.dart';
 
-/// Input numérico en Gs. con formato visual automático: 150000 → 150.000
 class GsInput extends StatefulWidget {
   final int value;
   final ValueChanged<int> onChanged;
@@ -41,9 +39,11 @@ class _GsInputState extends State<GsInput> {
   }
 
   @override
-  void dispose() { _ctrl.dispose(); super.dispose(); }
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
 
-  /// Formatea int a string con puntos: 150000 → "150.000"
   static String _fmt(int v) {
     final s = v.toString();
     final buf = StringBuffer();
@@ -58,7 +58,6 @@ class _GsInputState extends State<GsInput> {
     _internal = true;
     final digits = raw.replaceAll('.', '');
     final parsed = digits.isEmpty ? 0 : (int.tryParse(digits) ?? 0);
-    // Re-format con puntos y mover cursor al final
     final formatted = parsed > 0 ? _fmt(parsed) : '';
     if (_ctrl.text != formatted) {
       _ctrl.value = TextEditingValue(
@@ -73,26 +72,35 @@ class _GsInputState extends State<GsInput> {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.gold),
+        color: AppColors.surfaceElevated,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.gold.withAlpha(140)),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
       child: Row(
         children: [
-          const Text('Gs.', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.gold)),
-          const SizedBox(width: 8),
+          const Text(
+            'Gs.',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.goldSoft),
+          ),
+          const SizedBox(width: 10),
           Expanded(
             child: TextField(
               controller: _ctrl,
               autofocus: widget.autoFocus,
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[\d.]'))],
-              style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w700, color: AppColors.textDark),
+              style: const TextStyle(
+                fontSize: 28,
+                fontWeight: FontWeight.w700,
+                color: AppColors.ivory,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
               decoration: const InputDecoration(
                 border: InputBorder.none,
                 filled: false,
                 hintText: '0',
+                hintStyle: TextStyle(color: AppColors.textMuted),
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
               ),

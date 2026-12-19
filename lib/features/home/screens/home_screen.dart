@@ -1,13 +1,16 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/models/models.dart';
+import '../../../core/providers/notification_provider.dart';
 import '../../../core/supabase/supabase_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/currency.dart';
 import '../../../core/utils/date_helpers.dart';
 import '../../../core/widgets/gs_input.dart';
 import '../../../core/widgets/status_badge.dart';
+import '../../agenda/screens/agenda_screen.dart' show agendaClientsProvider;
+import '../../finanzas/screens/finanzas_screen.dart' show monthTransactionsProvider, finAccountsProvider;
 import '../providers/home_providers.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -45,6 +48,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ref.invalidate(activeDebtsProvider);
   }
 
+  void _refreshFinances() {
+    final now = DateTime.now();
+    ref.invalidate(monthTransactionsProvider(DateTime(now.year, now.month)));
+    ref.invalidate(finAccountsProvider);
+  }
+
+  void _showMsg(String msg, {bool isError = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(msg),
+        backgroundColor: isError ? AppColors.expense : AppColors.income,
+      ),
+    );
+  }
+
   Future<void> _completeAppointment(String id, String payStatus, int amount) async {
     setState(() => _loadingAction = true);
     try {
@@ -54,6 +73,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         'p_amount_gs': amount,
       });
       _refresh();
+      if (payStatus == 'paid') _refreshFinances();
+      await syncDailyAgendaNotifications();
+      _showMsg('Turno finalizado.');
+    } catch (e) {
+      _showMsg('Error al finalizar turno: $e', isError: true);
     } finally {
       if (mounted) setState(() { _loadingAction = false; _finishing = null; });
     }
@@ -64,6 +88,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     try {
       await supabase.rpc('settle_payment_reminder', params: {'p_reminder_id': id});
       _refresh();
+      _refreshFinances();
+      _showMsg('Recordatorio cobrado.');
+    } catch (e) {
+      _showMsg('Error al cobrar recordatorio: $e', isError: true);
     } finally {
       if (mounted) setState(() { _loadingAction = false; _payingReminder = null; });
     }
@@ -74,6 +102,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     try {
       await supabase.rpc('convert_reminder_to_debt', params: {'p_reminder_id': id});
       _refresh();
+      _showMsg('Recordatorio pasado a deuda.');
+    } catch (e) {
+      _showMsg('Error al pasar a deuda: $e', isError: true);
     } finally {
       if (mounted) setState(() { _loadingAction = false; _payingReminder = null; });
     }
@@ -84,8 +115,42 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     try {
       await supabase.rpc('apply_debt_payment', params: {'p_debt_id': id, 'p_amount_gs': amount});
       _refresh();
+      _refreshFinances();
+      _showMsg('Abono aplicado.');
+    } catch (e) {
+      _showMsg('Error al aplicar abono: $e', isError: true);
     } finally {
       if (mounted) setState(() { _loadingAction = false; _payingDebt = null; });
+    }
+  }
+
+  Future<void> _createReminder() async {
+    if (_reminderClientId.isEmpty || _reminderAmount <= 0) {
+      _showMsg('Elegí una clienta y un monto mayor a 0.', isError: true);
+      return;
+    }
+    setState(() => _loadingAction = true);
+    try {
+      await supabase.from('payment_reminders').insert({
+        'client_id': _reminderClientId,
+        'amount_gs': _reminderAmount,
+        'note': _noteCtrl.text.trim().isEmpty ? null : _noteCtrl.text.trim(),
+        'created_by': supabase.auth.currentUser?.id,
+      });
+      _refresh();
+      _noteCtrl.clear();
+      if (mounted) {
+        setState(() {
+          _showNewReminder = false;
+          _reminderClientId = '';
+          _reminderAmount = 0;
+        });
+      }
+      _showMsg('Recordatorio creado.');
+    } catch (e) {
+      _showMsg('Error al crear recordatorio: $e', isError: true);
+    } finally {
+      if (mounted) setState(() => _loadingAction = false);
     }
   }
 
@@ -98,7 +163,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         'description': _quickType == TransactionType.income ? 'Cobro rápido' : 'Gasto rápido',
         'device_recorded_at': DateTime.now().toUtc().toIso8601String(),
         'device_timezone': 'America/Asuncion',
+        'created_by': supabase.auth.currentUser?.id,
       });
+      _refreshFinances();
+      _showMsg(_quickType == TransactionType.income ? 'Cobro registrado.' : 'Gasto registrado.');
+    } catch (e) {
+      _showMsg('Error al guardar movimiento: $e', isError: true);
     } finally {
       if (mounted) setState(() { _loadingAction = false; _showQuickTx = false; _quickAmount = 0; });
     }
@@ -131,12 +201,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               // KPI card
               Container(
                 padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(color: AppColors.carbon, borderRadius: BorderRadius.circular(16)),
+                decoration: BoxDecoration(
+                  color: AppColors.carbonSoft.withAlpha(240),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: AppColors.gold.withAlpha(90)),
+                ),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('HOY', style: TextStyle(color: AppColors.gold, fontWeight: FontWeight.w700, letterSpacing: 1)),
-                  const SizedBox(height: 4),
+                  const Text('RESUMEN DE HOY', style: TextStyle(color: AppColors.goldSoft, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.2)),
+                  const SizedBox(height: 6),
                   Text('${today.length} turno${today.length == 1 ? '' : 's'} · ${reminders.length} por cobrar · ${formatGs(totalPorCobrar)}',
-                      style: const TextStyle(color: AppColors.white, fontSize: 14)),
+                      style: const TextStyle(color: AppColors.ivory, fontSize: 15, fontWeight: FontWeight.w600)),
                 ]),
               ),
               const SizedBox(height: 12),
@@ -164,7 +238,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               _SectionHeader(
                 title: 'Recordatorios de Pago',
                 action: '+ Nuevo',
-                onAction: () => setState(() => _showNewReminder = true),
+                onAction: () {
+                  ref.invalidate(agendaClientsProvider);
+                  setState(() => _showNewReminder = true);
+                },
               ),
               ...reminders.map((r) => _ReminderCard(
                 reminder: r,
@@ -222,6 +299,51 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       onClose: () => setState(() => _payingDebt = null),
       confirmLabel: 'Aplicar abono',
     );
+
+    if (_showNewReminder) {
+      final clients = ref.watch(agendaClientsProvider).valueOrNull ?? [];
+      return _ModalShell(
+        title: 'Nuevo recordatorio',
+        onClose: () => setState(() {
+          _showNewReminder = false;
+          _reminderClientId = '';
+          _reminderAmount = 0;
+          _noteCtrl.clear();
+        }),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: _reminderClientId.isEmpty ? null : _reminderClientId,
+                decoration: const InputDecoration(labelText: 'Clienta'),
+                items: clients
+                    .map((c) => DropdownMenuItem(value: c.id, child: Text(c.displayName)))
+                    .toList(),
+                onChanged: (v) => setState(() => _reminderClientId = v ?? ''),
+              ),
+              const SizedBox(height: 8),
+              GsInput(value: _reminderAmount, onChanged: (v) => setState(() => _reminderAmount = v)),
+              const SizedBox(height: 8),
+              TextField(controller: _noteCtrl, decoration: const InputDecoration(labelText: 'Nota (opcional)')),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: _reminderClientId.isNotEmpty && _reminderAmount > 0 && !_loadingAction
+                      ? _createReminder
+                      : null,
+                  child: _loadingAction
+                      ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      : const Text('Guardar'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     if (_showQuickTx) return _AmountModal(
       title: _quickType == TransactionType.income ? 'Cobro rápido' : 'Nuevo gasto',
@@ -282,11 +404,15 @@ class _QuickBtn extends StatelessWidget {
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(color: AppColors.white, borderRadius: BorderRadius.circular(14)),
+        decoration: BoxDecoration(
+          color: AppColors.carbonSoft.withAlpha(235),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.borderSubtle),
+        ),
         child: Column(children: [
-          Icon(icon, color: color, size: 20),
-          const SizedBox(height: 4),
-          Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textDark), textAlign: TextAlign.center),
+          Icon(icon, color: color, size: 22),
+          const SizedBox(height: 6),
+          Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.ivory), textAlign: TextAlign.center),
         ]),
       ),
     ),
@@ -475,8 +601,9 @@ class _ModalShell extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 20),
     decoration: const BoxDecoration(
-      color: AppColors.cream,
+      color: AppColors.carbonSoft,
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      border: Border(top: BorderSide(color: AppColors.borderSubtle)),
     ),
     child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [

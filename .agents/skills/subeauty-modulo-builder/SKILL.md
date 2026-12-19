@@ -1,27 +1,23 @@
 ---
 name: subeauty-modulo-builder
 description: >-
-  Guía paso a paso para implementar módulos de SuBeautyAPP (Auth, Admin, Finanzas,
-  Turnos/Notificaciones, Recordatorios y Deudas) respetando UX rápida en Gs. y Supabase.
+  Guía rápida para implementar o modificar módulos Flutter de SuBeautyAPP
+  (Auth, Home, Agenda, Finanzas, Clientas/Admin, Recordatorios y Deudas).
 ---
 
-# Skill: Construcción de Módulos SuBeautyAPP
+# Skill: Construcción de Módulos SuBeautyAPP (Flutter)
 
-Usa esta skill cada vez que vayas a crear o modificar pantallas, hooks o flujos de un módulo de **SuBeautyAPP**.
-
-## Pasos de Ejecución
-1. **Identifica el módulo y fase:**
-   - **Módulo 1 (Finanzas):** `transactions`, `expense_categories`, `device_recorded_at`, Dashboard (Ganado, Gastado, Desglose, Balance Neto).
-   - **Módulo 2 (Turnos + Notificación diaria):** `appointments`, `book_appointment_safe`, `expo-notifications` con formato consolidado diario.
-   - **Módulo 3 (Auth):** `(auth)/login`, `(auth)/register`, `SecureStore` persistence, `AuthGate`.
-   - **Módulo 4 (Admin):** CRUD `clients` y `services` protegido por `role === 'admin'`.
-   - **Recordatorios y Deudas:** `payment_reminders`, `debts`, abonos parciales.
-2. **Usa las plantillas base:**
-   - Para pantallas: toma `.agents/templates/screen-template.tsx`.
-   - Para acceso a datos: toma `.agents/templates/supabase-hook-template.ts`.
-3. **Aplica UX de Salón (Cero Fricción):**
-   - Inputs numéricos de montos con teclado numérico y formato `Gs.`.
-   - Acciones principales alcanzables en 1-2 toques (ej. botón `Cobrar` directo en tarjeta de cita o recordatorio).
-   - Estados vacíos y carga claros en español.
-4. **Verifica antes de cerrar:**
-   - Ejecuta `.agents/scripts/check-secrets.ps1` y `.agents/scripts/verify-workspace.ps1`.
+1. Identificar módulo y archivos exactos (no explorar el repo):
+   - Auth: `lib/features/auth/screens/`, `lib/core/router/app_router.dart` (`_AuthNotifier`).
+   - Home: `lib/features/home/providers/home_providers.dart`, `home_screen.dart` (turnos hoy + recordatorios + deudas).
+   - Agenda: `lib/features/agenda/screens/agenda_screen.dart` (siempre `book_appointment_safe`).
+   - Finanzas: `lib/features/finanzas/screens/finanzas_screen.dart` (5 tabs, `fin_accounts`, `fin_notes`).
+   - Clientas/Admin: `lib/features/clientas/screens/clientas_screen.dart` (Admin solo `role == 'admin'`, confirmar `ELIMINAR`).
+2. Reglas de código:
+   - `int` para Gs., `formatGs()`, `GsInput`, validar `amount > 0`.
+   - `Scaffold(backgroundColor: Colors.transparent)`. Nunca duplicar `AnimatedBackground`.
+   - Emojis de categoría con `name.characters.first`.
+   - 0 comentarios explicativos; nombres autoexplicativos.
+   - Invalidar todos los providers afectados tras escribir/borrar.
+3. Si es un RFC formal, seguir `.agents/templates/SPEC_TEMPLATE.md` → `ODD_TEMPLATE.md`.
+4. Seguridad: correr `.agents/scripts/check-secrets.ps1` si se tocaron credenciales/config.

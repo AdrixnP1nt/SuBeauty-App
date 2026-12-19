@@ -1,27 +1,28 @@
 ---
-description: Estándares de código TypeScript/Expo, persistencia de sesión, RLS y seguridad de credenciales.
+inclusion: always
+description: Estándares Dart/Flutter, Riverpod, go_router, fondo animado, seguridad Supabase y RLS.
 ---
 
 # Reglas de Código y Seguridad — SuBeautyAPP
 
-## 1. Seguridad de Credenciales (Crítico)
-- **Prohibido** escribir `sb_secret_...` (Service Role / Secret Key) en cualquier archivo dentro de `apps/`, `.env` del cliente o código TypeScript móvil.
-- El cliente móvil solo puede usar:
-  - `EXPO_PUBLIC_SUPABASE_URL`
-  - `EXPO_PUBLIC_SUPABASE_ANON_KEY` (la *publishable key*).
-- Todo acceso a datos desde la app debe estar protegido por **Row Level Security (RLS)** en Supabase.
+## 1. Credenciales y Seguridad (Crítico)
+- Prohibido `service_role_key` / `sb_secret_...` en Dart o archivos del cliente.
+- Solo `SUPABASE_URL` y `SUPABASE_ANON_KEY` vía `--dart-define`.
+- RLS obligatoria en toda tabla. Usar `public.get_my_role()` para evitar recursión en `profiles`.
+- Roles válidos: `admin`, `stylist`, `client`. Solo `admin` administra `clients`, `services` y panel Admin.
 
-## 2. Persistencia Real de Sesión (Módulo 3)
-- Configurar el cliente Supabase con `expo-secure-store` como `storage` adapter.
-- Mantener `persistSession: true` y `autoRefreshToken: true`.
-- La sesión nunca se cierra al cerrar la app; solo se cierra al invocar `supabase.auth.signOut()` explícitamente.
+## 2. Calidad Dart / Flutter
+- Null safety estricto. No usar `!` sin verificación previa.
+- Montos siempre `int`. Nunca `double`.
+- Estado con Riverpod (`FutureProvider`, `StateProvider`, `FutureProvider.family`).
+- Navegación con `go_router` y `_AuthNotifier` (`onAuthStateChange` → `refreshListenable`). No usar `Navigator.push`.
+- Turnos siempre vía `supabase.rpc('book_appointment_safe', ...)`.
+- Emoji de categoría: `name.characters.first` y `name.replaceFirst(name.characters.first, '').trimLeft()`. Nunca `name[0]` ni `RegExp(r'^.')`.
 
-## 3. Roles y Control de Acceso (Módulo 4)
-- Roles válidos en `profiles.role`: `'admin' | 'stylist' | 'client'`.
-- Solo `admin` puede crear/editar/eliminar en `clients` y `services`.
-- `stylist` puede leer `clients` y `services`, agendar citas, cobrar, registrar gastos y gestionar recordatorios/deudas.
+## 3. Fondo Animado
+- `AnimatedBackground` vive solo en `main.dart` envolviendo `MaterialApp.router`.
+- Todos los `Scaffold` usan `backgroundColor: Colors.transparent`.
 
-## 4. Calidad de Código (TypeScript & React Native)
-- TypeScript en modo `strict`. Evitar `any`.
-- Usar `book_appointment_safe` (RPC de PostgreSQL) para crear citas y prevenir solapamiento de horarios.
-- Reutilizar utilidades compartidas (`formatGs`, tipos de DB) desde `packages/shared` para mantener compatibilidad entre Fase 1 (`salon-app`) y Fase 2 (`client-app`).
+## 4. Invalidación de Providers
+- Tras cualquier escritura/borrado, invalidar todos los providers afectados (`todayAppointmentsProvider`, `pendingRemindersProvider`, `activeDebtsProvider`, `monthTransactionsProvider`, `finAccountsProvider`, y listas de clientas/servicios).
+- Providers que se importen entre archivos deben ser públicos (sin `_`).

@@ -12,6 +12,7 @@ create table if not exists public.fin_accounts (
   created_at timestamptz not null default now()
 );
 alter table public.fin_accounts enable row level security;
+drop policy if exists fin_accounts_staff on public.fin_accounts;
 create policy fin_accounts_staff on public.fin_accounts for all to authenticated
   using (public.get_my_role() in ('admin','stylist'))
   with check (public.get_my_role() in ('admin','stylist'));
@@ -37,6 +38,7 @@ create table if not exists public.fin_notes (
   created_at timestamptz not null default now()
 );
 alter table public.fin_notes enable row level security;
+drop policy if exists fin_notes_staff on public.fin_notes;
 create policy fin_notes_staff on public.fin_notes for all to authenticated
   using (public.get_my_role() in ('admin','stylist'))
   with check (public.get_my_role() in ('admin','stylist'));
@@ -62,7 +64,7 @@ select name, true from (values
   ('🍔 Comida'),
   ('🎉 Entretenimiento'),
   ('🚌 Transporte'),
-  ('🖼️ Cultura'),
+  ('🎭 Cultura'),
   ('🛋️ Mantenimiento del hogar'),
   ('👕 Ropa'),
   ('💄 Productos de belleza'),

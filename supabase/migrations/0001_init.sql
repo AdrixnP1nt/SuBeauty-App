@@ -158,7 +158,9 @@ alter table public.debts enable row level security;
 -- profiles
 create policy profiles_read_own on public.profiles for select to authenticated using (id = auth.uid());
 create policy profiles_read_staff on public.profiles for select to authenticated using (public.get_my_role() in ('admin','stylist'));
-create policy profiles_update_own on public.profiles for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
+create policy profiles_update_own on public.profiles for update to authenticated
+  using (id = auth.uid())
+  with check (id = auth.uid() and role = public.get_my_role());
 
 -- clients: lectura para staff; escritura solo admin (Fase 1).
 create policy clients_read_staff on public.clients for select to authenticated using (public.get_my_role() in ('admin','stylist'));

@@ -1,11 +1,13 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/models/models.dart';
+import '../../../core/providers/notification_provider.dart';
 import '../../../core/supabase/supabase_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/currency.dart';
 import '../../../core/widgets/gs_input.dart';
+import '../../agenda/screens/agenda_screen.dart' show agendaClientsProvider, agendaServicesProvider, agendaAppointmentsForDayProvider;
 import '../../finanzas/screens/finanzas_screen.dart' show monthTransactionsProvider, finAccountsProvider;
 import '../../home/providers/home_providers.dart';
 
@@ -13,7 +15,7 @@ final _profileProvider = FutureProvider<Profile?>((ref) async {
   final uid = Supabase.instance.client.auth.currentUser?.id;
   if (uid == null) return null;
   final res = await supabase.from('profiles').select().eq('id', uid).single();
-  return Profile.fromMap(res as Map<String, dynamic>);
+  return Profile.fromMap(res);
 });
 
 final _clientsProvider = StateProvider<String>((_) => '');
@@ -77,14 +79,36 @@ class _ClientasScreenState extends ConsumerState<ClientasScreen> {
     setState(() => _showServiceForm = true);
   }
 
+  void _showMsg(String msg, {bool isError = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(msg),
+        backgroundColor: isError ? AppColors.expense : AppColors.income,
+      ),
+    );
+  }
+
   Future<void> _saveClient() async {
     setState(() => _saving = true);
     try {
-      final data = {'full_name': _cName.text.trim(), 'nickname': _cNick.text.trim().isEmpty ? null : _cNick.text.trim(), 'phone': _cPhone.text.trim().isEmpty ? null : _cPhone.text.trim(), 'notes': _cNotes.text.trim().isEmpty ? null : _cNotes.text.trim()};
-      if (_editingClient != null) await supabase.from('clients').update(data).eq('id', _editingClient!.id);
-      else await supabase.from('clients').insert(data);
+      final data = {
+        'full_name': _cName.text.trim(),
+        'nickname': _cNick.text.trim().isEmpty ? null : _cNick.text.trim(),
+        'phone': _cPhone.text.trim().isEmpty ? null : _cPhone.text.trim(),
+        'notes': _cNotes.text.trim().isEmpty ? null : _cNotes.text.trim(),
+      };
+      if (_editingClient != null) {
+        await supabase.from('clients').update(data).eq('id', _editingClient!.id);
+      } else {
+        await supabase.from('clients').insert(data);
+      }
       ref.invalidate(_clientListProvider);
-      setState(() { _showClientForm = false; });
+      ref.invalidate(agendaClientsProvider);
+      if (mounted) setState(() => _showClientForm = false);
+      _showMsg(_editingClient != null ? 'Clienta actualizada.' : 'Clienta creada.');
+    } catch (e) {
+      _showMsg('Error al guardar clienta: $e', isError: true);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -93,17 +117,30 @@ class _ClientasScreenState extends ConsumerState<ClientasScreen> {
   Future<void> _saveService() async {
     setState(() => _saving = true);
     try {
-      final data = {'name': _sName.text.trim(), 'price_gs': _sPrice, 'duration_minutes': int.tryParse(_sDur.text) ?? 30};
-      if (_editingService != null) await supabase.from('services').update(data).eq('id', _editingService!.id);
-      else await supabase.from('services').insert(data);
+      final dur = int.tryParse(_sDur.text.trim()) ?? 30;
+      if (dur <= 0) {
+        _showMsg('La duración debe ser mayor a 0 minutos.', isError: true);
+        return;
+      }
+      final data = {'name': _sName.text.trim(), 'price_gs': _sPrice, 'duration_minutes': dur};
+      if (_editingService != null) {
+        await supabase.from('services').update(data).eq('id', _editingService!.id);
+      } else {
+        await supabase.from('services').insert(data);
+      }
       ref.invalidate(_serviceListProvider);
-      setState(() { _showServiceForm = false; });
+      ref.invalidate(agendaServicesProvider);
+      if (mounted) setState(() => _showServiceForm = false);
+      _showMsg(_editingService != null ? 'Servicio actualizado.' : 'Servicio creado.');
+    } catch (e) {
+      _showMsg('Error al guardar servicio: $e', isError: true);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
   }
 
   Future<void> _signOut() async {
+    await ref.read(localNotificationServiceProvider).cancelAgendaNotifications();
     await supabase.auth.signOut();
   }
 
@@ -192,7 +229,11 @@ class _ClientasScreenState extends ConsumerState<ClientasScreen> {
                 width: double.infinity,
                 child: ElevatedButton(
                   onPressed: _signOut,
-                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.carbonSoft),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.surfaceElevated,
+                    foregroundColor: AppColors.ivory,
+                    side: const BorderSide(color: AppColors.borderSubtle),
+                  ),
                   child: const Text('Cerrar sesión'),
                 ),
               ),
@@ -207,13 +248,21 @@ class _ClientasScreenState extends ConsumerState<ClientasScreen> {
   Widget? _buildSheet() {
     if (_showClientForm) return Container(
       padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 20),
-      decoration: const BoxDecoration(color: AppColors.cream, borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      decoration: const BoxDecoration(
+        color: AppColors.carbonSoft,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        border: Border(top: BorderSide(color: AppColors.borderSubtle)),
+      ),
       child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
           Expanded(child: Text(_editingClient != null ? 'Editar clienta' : 'Nueva clienta', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
           IconButton(onPressed: () => setState(() => _showClientForm = false), icon: const Icon(Icons.close)),
         ]),
-        TextField(controller: _cName, decoration: const InputDecoration(labelText: 'Nombre y apellido')),
+        TextField(
+          controller: _cName,
+          onChanged: (_) => setState(() {}),
+          decoration: const InputDecoration(labelText: 'Nombre y apellido'),
+        ),
         const SizedBox(height: 8),
         TextField(controller: _cNick, decoration: const InputDecoration(labelText: 'Apodo (opcional)')),
         const SizedBox(height: 8),
@@ -230,13 +279,21 @@ class _ClientasScreenState extends ConsumerState<ClientasScreen> {
 
     if (_showServiceForm) return Container(
       padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 20),
-      decoration: const BoxDecoration(color: AppColors.cream, borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      decoration: const BoxDecoration(
+        color: AppColors.carbonSoft,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        border: Border(top: BorderSide(color: AppColors.borderSubtle)),
+      ),
       child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
           Expanded(child: Text(_editingService != null ? 'Editar servicio' : 'Nuevo servicio', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
           IconButton(onPressed: () => setState(() => _showServiceForm = false), icon: const Icon(Icons.close)),
         ]),
-        TextField(controller: _sName, decoration: const InputDecoration(labelText: 'Nombre del servicio')),
+        TextField(
+          controller: _sName,
+          onChanged: (_) => setState(() {}),
+          decoration: const InputDecoration(labelText: 'Nombre del servicio'),
+        ),
         const SizedBox(height: 8),
         GsInput(value: _sPrice, onChanged: (v) => setState(() => _sPrice = v)),
         const SizedBox(height: 8),
@@ -265,11 +322,18 @@ class _TabChip extends StatelessWidget {
     child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
-        color: selected ? AppColors.gold : AppColors.cream,
+        color: selected ? AppColors.gold : AppColors.carbonSoft.withAlpha(235),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: AppColors.gold),
+        border: Border.all(color: selected ? AppColors.goldSoft : AppColors.borderSubtle),
       ),
-      child: Text(label, style: TextStyle(color: selected ? AppColors.white : AppColors.textDark, fontWeight: FontWeight.w600, fontSize: 13)),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: selected ? AppColors.bgDeep : AppColors.ivory,
+          fontWeight: FontWeight.w600,
+          fontSize: 13,
+        ),
+      ),
     ),
   );
 }
@@ -291,7 +355,7 @@ class _AdminPanelState extends ConsumerState<_AdminPanel> {
       context: context,
       builder: (_) => StatefulBuilder(
         builder: (ctx, setS) => AlertDialog(
-          backgroundColor: Colors.transparent,
+          backgroundColor: AppColors.carbonSoft,
           title: Text('Eliminar $label', style: const TextStyle(color: AppColors.textDark, fontWeight: FontWeight.w700, fontSize: 15)),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
             Text('Esta acción borrará TODOS los registros de "$label" de forma permanente e irreversible.', style: const TextStyle(color: AppColors.textMuted, fontSize: 13)),
@@ -329,11 +393,17 @@ class _AdminPanelState extends ConsumerState<_AdminPanel> {
       ref.invalidate(todayAppointmentsProvider);
       ref.invalidate(pendingRemindersProvider);
       ref.invalidate(activeDebtsProvider);
+      ref.invalidate(agendaClientsProvider);
+      ref.invalidate(agendaServicesProvider);
+      ref.invalidate(agendaAppointmentsForDayProvider);
       final now = DateTime.now();
       for (var i = 0; i < 12; i++) {
         ref.invalidate(monthTransactionsProvider(DateTime(now.year, now.month - i)));
       }
       ref.invalidate(finAccountsProvider);
+      if (table == 'appointments') {
+        await syncDailyAgendaNotifications();
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$label eliminados.')));
       }
@@ -346,6 +416,7 @@ class _AdminPanelState extends ConsumerState<_AdminPanel> {
 
   @override
   Widget build(BuildContext context) {
+    final notifEnabled = ref.watch(dailyAgendaNotifEnabledProvider);
     final items = [
       (icon: Icons.calendar_today, label: 'Agendas (citas)', table: 'appointments', color: AppColors.gold),
       (icon: Icons.account_balance_wallet, label: 'Finanzas (transacciones)', table: 'transactions', color: AppColors.income),
@@ -360,6 +431,37 @@ class _AdminPanelState extends ConsumerState<_AdminPanel> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          Card(
+            margin: const EdgeInsets.only(bottom: 16),
+            child: Column(children: [
+              SwitchListTile(
+                secondary: const Icon(Icons.notifications_active_outlined, color: AppColors.gold),
+                title: const Text('Aviso diario de agenda (07:30)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                subtitle: const Text('Notificación local sin Firebase', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                value: notifEnabled,
+                activeThumbColor: AppColors.gold,
+                onChanged: (v) => ref.read(dailyAgendaNotifEnabledProvider.notifier).setEnabled(v),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () async {
+                      await sendTestDailyAgendaNotification();
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Notificación de prueba enviada.')),
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.send_outlined, size: 18),
+                    label: const Text('Probar notificación'),
+                  ),
+                ),
+              ),
+            ]),
+          ),
           Container(
             padding: const EdgeInsets.all(14),
             margin: const EdgeInsets.only(bottom: 16),

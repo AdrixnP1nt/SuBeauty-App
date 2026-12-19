@@ -23,6 +23,8 @@ En el SQL Editor de tu proyecto Supabase, ejecutar en orden:
 1. `supabase/migrations/0001_init.sql`
 2. `supabase/migrations/0002_cron_push.sql`
 3. `supabase/migrations/0003_rpc_helpers.sql`
+4. `supabase/migrations/0004_finanzas_v2.sql`
+5. `supabase/migrations/0005_fix_categories_admin.sql`
 
 ### 3. Correr en desarrollo
 ```bash

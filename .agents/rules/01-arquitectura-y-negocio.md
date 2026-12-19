@@ -1,38 +1,53 @@
 ---
-description: Reglas de negocio, moneda (Gs.), máquina de estados de citas/cobros y notificaciones de SuBeautyAPP.
+inclusion: always
+description: Reglas de negocio, moneda (Gs.), caja real, RPCs, finanzas y panel admin de SuBeautyAPP (Flutter + Supabase).
 ---
 
 # Reglas de Arquitectura y Negocio — SuBeautyAPP
 
-## 1. Moneda y Formateo (Guaraníes - Gs.)
-- Todos los montos se almacenan como enteros (`bigint` en PostgreSQL, `number` entero en TypeScript). **Nunca usar decimales** ni `float`.
-- En la UI mostrar siempre con prefijo `Gs.` y separador de miles con punto (ejemplo: `Gs. 150.000`).
-- Validar siempre `amount_gs > 0` antes de guardar gastos, ingresos, recordatorios o deudas.
+## 1. Stack Real
+- **Flutter (Dart, null safety) + Supabase (PostgreSQL, RLS, Auth, Edge Functions).**
+- React Native / Expo eliminado. Prohibido introducir código TS/TSX/Expo.
 
-## 2. Caja Real vs. Por Cobrar
-- **Total Ganado (Ingresos):** Suma exclusiva de `transactions` donde `type = 'income'`.
-- **Total Gastado:** Suma de `transactions` donde `type = 'expense'`.
+## 2. Moneda y Formateo (Guaraníes - Gs.)
+- `int` en Dart, `bigint` en PostgreSQL. Nunca `double`.
+- UI: `formatGs(amount)` (`lib/core/utils/currency.dart`) → `Gs. 150.000`.
+- Input: `GsInput` formatea automáticamente (`150000` → `150.000`).
+- Validar `amount > 0` antes de guardar cualquier registro financiero.
+
+## 3. Caja Real vs. Por Cobrar
+- **Total Ganado:** `SUM(transactions.amount_gs WHERE type = 'income')`.
+- **Total Gastado:** `SUM(transactions.amount_gs WHERE type = 'expense')`.
 - **Balance Neto:** `Total Ganado - Total Gastado`.
-- **Por Cobrar:** Suma de `payment_reminders` (`status = 'pending'`) + `debts.remaining_amount_gs` (`status IN ('open', 'partial')`). Nunca debe sumarse al Balance Neto hasta que entre el dinero.
+- **Por Cobrar:** `payment_reminders(pending)` + `debts.remaining_amount_gs(open/partial)`. Nunca suma al Balance Neto.
 
-## 3. Máquina de Estados de Citas y Pagos
-- Al finalizar una cita (`status = 'completed'`), la peluquera elige en 1 toque:
-  1. `paid`: Inserta `transaction` (`type = 'income'`).
-  2. `reminder`: Inserta `payment_reminders` (`status = 'pending'`).
-  3. `debt`: Inserta `debts` (`status = 'open'`, `remaining_amount_gs = original_amount_gs`).
-- **Abonos parciales:** Cada entrega de dinero sobre una deuda crea una `transaction` (`type = 'income'`, `debt_id`) y resta `remaining_amount_gs`. Si queda saldo > 0, `debts.status = 'partial'`; si llega a 0, `debts.status = 'paid'`.
+## 4. Máquina de Estados de Citas y Cobros
+- Al finalizar cita (`complete_appointment`), 1 toque elige:
+  1. `paid` → crea `transaction(income)`.
+  2. `reminder` → crea `payment_reminder(pending)`.
+  3. `debt` → crea `debt(open)`.
+- Abonos parciales: `apply_debt_payment(debt_id, amount_gs)` crea `transaction(income)` y actualiza `remaining_amount_gs` (`partial` o `paid`).
+- Monto obligatorio (`> 0`) antes de finalizar.
 
-## 4. Fecha/Hora y Notificaciones
-- Al registrar gastos en el Módulo 1, capturar automáticamente `new Date().toISOString()` como `device_recorded_at` y la zona horaria (`America/Asuncion` por defecto).
-- La notificación diaria consolidada de la peluquera debe respetar exactamente este formato:
+## 5. RPCs en Supabase
+| RPC | Uso |
+|-----|-----|
+| `book_appointment_safe` | Agenda cita con lock anti-solapamiento |
+| `complete_appointment(id, status, amount_gs?)` | Finaliza cita → income / reminder / debt |
+| `apply_debt_payment(debt_id, amount_gs)` | Abono parcial/total |
+| `settle_payment_reminder(reminder_id)` | Cobra recordatorio → income |
+| `convert_reminder_to_debt(reminder_id)` | Convierte recordatorio en deuda |
+| `admin_delete_all(table)` | Borra tabla completa (solo admin) |
+
+## 6. Módulos y UX
+- **Inicio (Home operativo):** turnos hoy + recordatorios + deudas.
+- **Finanzas (5 tabs):** Diario, Calendario, Mensual, Total, Nota (`fin_notes`). Formulario: Ingreso/Gasto/Transferencia. Cuenta y monto obligatorios.
+- **Clientas/Admin:** tab Admin visible solo si `profiles.role == 'admin'`. Borrado requiere escribir `ELIMINAR`.
+- **Fecha/Hora:** `device_recorded_at = DateTime.now().toUtc().toIso8601String()`, zona `America/Asuncion`.
+- **Notificación diaria exacta:**
   ```text
-  HOY LUNES XX/XX/XXXX - Agendas
+  HOY LUNES DD/MM/YYYY - Agendas
   Clientas:
-      Clienta 1 - horario xxxx
-      Clienta 2 - horario xxxx
+      Clienta 1 - horario HH:MM
   ```
-
-## 5. UX Principal (Home Operativo vs Módulo 1 Finanzas)
-- **La página principal (`Inicio`) NO es el Dashboard de Finanzas.** Debe centrarse en la operativa diaria de la peluquería: turnos de hoy, recordatorios de pago pendiente, cobros rápidos y accesos directos del salón.
-- **Módulo 1 (Finanzas)** vive en su propia pestaña dedicada (`Finanzas`) con la estética de tarjeta oscura, gráfico por categorías y lista de transacciones.
-- **Paleta visual:** Crema suave (`#F7F3EE`), carbón elegante (`#1E1B18`), dorado champagne (`#B8925A`).
+- **Paleta:** crema `#F7F3EE`, carbón `#1E1B18`, dorado `#B8925A`, income `#2E7D32`, expense `#D9534F`, `tabular-nums`.

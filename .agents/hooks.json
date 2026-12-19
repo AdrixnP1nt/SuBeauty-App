@@ -27,5 +27,63 @@
         ]
       }
     ]
+  },
+  "hitl-audit-gate": {
+    "enabled": true,
+    "description": "Lifecycle handhooks SDD+ODD y compuertas HITL para SuBeautyAPP (Flutter + Supabase)"
+  },
+  "workflows": {
+    "handhooks": {
+      "HOOK_ON_CHANGE_REQUEST": {
+        "source": "Human/PO",
+        "target": "analyst_agent",
+        "action": "Produce SDD spec using .agents/templates/SPEC_TEMPLATE.md"
+      },
+      "HOOK_ON_SPEC_READY": {
+        "source": "analyst_agent",
+        "target": "Human (HITL Gate 1)",
+        "action": "Approve docs/specs/RFC-XXX-spec.md"
+      },
+      "HOOK_ON_SPEC_APPROVED": {
+        "source": "Human (HITL Gate 1)",
+        "target": "architect_agent",
+        "action": "Produce technical design and ODD plan using .agents/templates/ODD_TEMPLATE.md"
+      },
+      "HOOK_ON_ARCH_PLAN_READY": {
+        "source": "architect_agent",
+        "target": "Human (HITL Gate 2)",
+        "action": "Approve docs/architecture/RFC-XXX-design.md"
+      },
+      "HOOK_ON_ARCH_APPROVED": {
+        "source": "Human (HITL Gate 2)",
+        "target": "implementer_agent / supabase_db_agent",
+        "action": "Implement Dart/Flutter code, SQL migrations/RLS/RPCs/Edge Functions, and tests"
+      },
+      "HOOK_ON_DB_READY": {
+        "source": "supabase_db_agent",
+        "target": "Human (HITL Gate 3)",
+        "action": "Pre-validate SQL migrations, RLS policies, RPCs, and Edge Functions"
+      },
+      "HOOK_ON_CODE_READY": {
+        "source": "implementer_agent",
+        "target": "Human (HITL Gate 3)",
+        "action": "Pre-validate Dart diff, transparent Scaffolds, int Gs., and provider invalidations"
+      },
+      "HOOK_ON_PREVALIDATION_PASSED": {
+        "source": "Human (HITL Gate 3)",
+        "target": "reviewer_agent",
+        "action": "Run targeted/full tests, check-secrets.ps1, and audit SDD/ODD/token compliance"
+      },
+      "HOOK_ON_AUDIT_REPORT_READY": {
+        "source": "reviewer_agent",
+        "target": "Human (HITL Gate 4)",
+        "action": "Final review of docs/qa/RFC-XXX-audit.md and merge approval"
+      },
+      "HOOK_ON_CYCLE_COMPLETED": {
+        "source": "reviewer_agent / Orchestrator",
+        "target": "Human & docs/changes/",
+        "action": "Generate docs/changes/RFC-XXX-report.md using CYCLE_COMPLETION_REPORT_TEMPLATE.md"
+      }
+    }
   }
 }

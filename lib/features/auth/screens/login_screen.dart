@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/theme/app_theme.dart';
@@ -57,16 +57,17 @@ class _LoginScreenState extends State<LoginScreen> {
             Container(
               width: double.infinity,
               padding: const EdgeInsets.fromLTRB(24, 72, 24, 32),
-              decoration: BoxDecoration(
-                color: AppColors.carbon.withAlpha(200),
-                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
+              decoration: const BoxDecoration(
+                color: AppColors.carbon,
+                borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+                border: Border(bottom: BorderSide(color: AppColors.borderSubtle)),
               ),
               child: const Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('SuBeauty', style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800, color: AppColors.gold)),
-                  SizedBox(height: 4),
-                  Text('Gestión del salón en Gs.', style: TextStyle(color: AppColors.white, fontSize: 14)),
+                  Text('SuBeauty', style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: -0.8, color: AppColors.goldSoft)),
+                  SizedBox(height: 6),
+                  Text('Gestión del salón en Gs.', style: TextStyle(color: AppColors.textMuted, fontSize: 14)),
                 ],
               ),
             ),

@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/models/models.dart';
 import '../../../core/supabase/supabase_client.dart';
@@ -716,8 +716,9 @@ class _AddTransactionSheetState extends ConsumerState<_AddTransactionSheet> {
     return Container(
       padding: EdgeInsets.fromLTRB(0, 0, 0, MediaQuery.of(context).viewInsets.bottom),
       decoration: const BoxDecoration(
-        color: AppColors.cream,
+        color: AppColors.carbonSoft,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        border: Border(top: BorderSide(color: AppColors.borderSubtle)),
       ),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         // Handle
@@ -777,7 +778,7 @@ class _AddTransactionSheetState extends ConsumerState<_AddTransactionSheet> {
                 services.isEmpty
                   ? Container(
                       padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(color: AppColors.white, borderRadius: BorderRadius.circular(10), border: Border.all(color: AppColors.gold.withAlpha(80))),
+                      decoration: BoxDecoration(color: AppColors.surfaceElevated, borderRadius: BorderRadius.circular(10), border: Border.all(color: AppColors.borderSubtle)),
                       child: const Row(children: [
                         Icon(Icons.info_outline, color: AppColors.textMuted, size: 16),
                         SizedBox(width: 8),
@@ -803,14 +804,14 @@ class _AddTransactionSheetState extends ConsumerState<_AddTransactionSheet> {
                               width: 110,
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                               decoration: BoxDecoration(
-                                color: sel ? AppColors.gold : AppColors.white,
+                                color: sel ? AppColors.gold : AppColors.surfaceElevated,
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: sel ? AppColors.gold : AppColors.textMuted.withAlpha(60)),
+                                border: Border.all(color: sel ? AppColors.goldSoft : AppColors.borderSubtle),
                               ),
                               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-                                Text(s['name'] as String, style: TextStyle(color: sel ? AppColors.white : AppColors.textDark, fontSize: 12, fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                Text(s['name'] as String, style: TextStyle(color: sel ? AppColors.bgDeep : AppColors.ivory, fontSize: 12, fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
                                 const SizedBox(height: 2),
-                                Text(formatGs(s['price_gs'] as int), style: TextStyle(color: sel ? AppColors.white.withAlpha(200) : AppColors.textMuted, fontSize: 11)),
+                                Text(formatGs(s['price_gs'] as int), style: TextStyle(color: sel ? AppColors.bgDeep.withAlpha(190) : AppColors.textMuted, fontSize: 11)),
                               ]),
                             ),
                           );
@@ -851,15 +852,15 @@ class _AddTransactionSheetState extends ConsumerState<_AddTransactionSheet> {
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 160),
                       decoration: BoxDecoration(
-                        color: sel ? AppColors.gold : AppColors.white,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: sel ? AppColors.gold : AppColors.textMuted.withAlpha(60)),
+                        color: sel ? AppColors.gold : AppColors.surfaceElevated,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: sel ? AppColors.goldSoft : AppColors.borderSubtle),
                       ),
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                       child: Row(children: [
                         Text(emoji, style: const TextStyle(fontSize: 16)),
                         const SizedBox(width: 4),
-                        Expanded(child: Text(label, style: TextStyle(fontSize: 12, color: sel ? AppColors.white : AppColors.textDark, fontWeight: sel ? FontWeight.w700 : FontWeight.w400), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                        Expanded(child: Text(label, style: TextStyle(fontSize: 12, color: sel ? AppColors.bgDeep : AppColors.ivory, fontWeight: sel ? FontWeight.w700 : FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis)),
                       ]),
                     ),
                   );
@@ -899,14 +900,14 @@ class _AddTransactionSheetState extends ConsumerState<_AddTransactionSheet> {
                   margin: const EdgeInsets.only(right: 6),
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   decoration: BoxDecoration(
-                    color: sel ? AppColors.gold : AppColors.white,
+                    color: sel ? AppColors.gold : AppColors.surfaceElevated,
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: sel ? AppColors.gold : AppColors.textMuted.withAlpha(60)),
+                    border: Border.all(color: sel ? AppColors.goldSoft : AppColors.borderSubtle),
                   ),
                   child: Column(children: [
                     Text(a.icon, style: const TextStyle(fontSize: 20)),
                     const SizedBox(height: 2),
-                    Text(a.name, textAlign: TextAlign.center, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: sel ? AppColors.white : AppColors.textDark)),
+                    Text(a.name, textAlign: TextAlign.center, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: sel ? AppColors.bgDeep : AppColors.ivory)),
                   ]),
                 ),
               ));
@@ -928,14 +929,14 @@ class _AddTransactionSheetState extends ConsumerState<_AddTransactionSheet> {
                     margin: const EdgeInsets.only(right: 6),
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     decoration: BoxDecoration(
-                      color: sel ? AppColors.gold : AppColors.white,
+                      color: sel ? AppColors.gold : AppColors.surfaceElevated,
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: sel ? AppColors.gold : AppColors.textMuted.withAlpha(60)),
+                      border: Border.all(color: sel ? AppColors.goldSoft : AppColors.borderSubtle),
                     ),
                     child: Column(children: [
                       Text(a.icon, style: const TextStyle(fontSize: 20)),
                       const SizedBox(height: 2),
-                      Text(a.name, textAlign: TextAlign.center, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: sel ? AppColors.white : AppColors.textDark)),
+                      Text(a.name, textAlign: TextAlign.center, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: sel ? AppColors.bgDeep : AppColors.ivory)),
                     ]),
                   ),
                 ));
@@ -1027,7 +1028,11 @@ class _NoteSheetState extends State<_NoteSheet> {
   @override
   Widget build(BuildContext context) => Container(
     padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(context).viewInsets.bottom + 16),
-    decoration: const BoxDecoration(color: AppColors.cream, borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+    decoration: const BoxDecoration(
+      color: AppColors.carbonSoft,
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      border: Border(top: BorderSide(color: AppColors.borderSubtle)),
+    ),
     child: Column(mainAxisSize: MainAxisSize.min, children: [
       GestureDetector(
         onTap: () async {
@@ -1036,7 +1041,7 @@ class _NoteSheetState extends State<_NoteSheet> {
         },
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(color: AppColors.white, borderRadius: BorderRadius.circular(6), border: Border.all(color: AppColors.gold)),
+          decoration: BoxDecoration(color: AppColors.surfaceElevated, borderRadius: BorderRadius.circular(8), border: Border.all(color: AppColors.borderSubtle)),
           child: Text(formatDate(_date), style: const TextStyle(color: AppColors.textDark, fontSize: 12)),
         ),
       ),
