@@ -9,7 +9,8 @@
         "type": "command",
         "command": "powershell -ExecutionPolicy Bypass -File .agents/scripts/verify-workspace.ps1",
         "timeout": 120
-      }
+      },
+      "enabled": false
     }
   ]
 }

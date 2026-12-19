@@ -7,7 +7,8 @@ enum AppointmentStatus { scheduled, completed, cancelled, noShow }
 
 enum PaymentStatus { unpaid, paid, reminder, debt }
 
-enum TransactionType { income, expense }
+enum TransactionType { income, expense, transfer }
+enum AccountType { cash, bank, card }
 
 enum ReminderStatus { pending, paid, convertedToDebt }
 
@@ -173,32 +174,95 @@ class Transaction {
   final TransactionType type;
   final int amountGs;
   final String? categoryId;
+  final String? accountId;
+  final String? toAccountId;
   final String? description;
+  final String? tag;
   final DateTime deviceRecordedAt;
   final ExpenseCategory? category;
+  final FinAccount? account;
+  final FinAccount? toAccount;
 
   const Transaction({
     required this.id,
     required this.type,
     required this.amountGs,
     this.categoryId,
+    this.accountId,
+    this.toAccountId,
     this.description,
+    this.tag,
     required this.deviceRecordedAt,
     this.category,
+    this.account,
+    this.toAccount,
   });
 
   factory Transaction.fromMap(Map<String, dynamic> m) => Transaction(
         id: m['id'] as String,
-        type: (m['type'] as String?) == 'income'
-            ? TransactionType.income
-            : TransactionType.expense,
+        type: switch (m['type'] as String? ?? 'expense') {
+          'income' => TransactionType.income,
+          'transfer' => TransactionType.transfer,
+          _ => TransactionType.expense,
+        },
         amountGs: m['amount_gs'] as int,
         categoryId: m['category_id'] as String?,
+        accountId: m['account_id'] as String?,
+        toAccountId: m['to_account_id'] as String?,
         description: m['description'] as String?,
+        tag: m['tag'] as String?,
         deviceRecordedAt: DateTime.parse(m['device_recorded_at'] as String),
         category: m['expense_categories'] != null
             ? ExpenseCategory.fromMap(m['expense_categories'] as Map<String, dynamic>)
             : null,
+        account: m['fin_accounts'] != null
+            ? FinAccount.fromMap(m['fin_accounts'] as Map<String, dynamic>)
+            : null,
+        toAccount: m['fin_accounts_to'] != null
+            ? FinAccount.fromMap(m['fin_accounts_to'] as Map<String, dynamic>)
+            : null,
+      );
+}
+
+class FinAccount {
+  final String id;
+  final String name;
+  final AccountType type;
+  final int balanceGs;
+
+  const FinAccount({required this.id, required this.name, required this.type, required this.balanceGs});
+
+  factory FinAccount.fromMap(Map<String, dynamic> m) => FinAccount(
+        id: m['id'] as String,
+        name: m['name'] as String,
+        type: switch (m['type'] as String? ?? 'cash') {
+          'bank' => AccountType.bank,
+          'card' => AccountType.card,
+          _ => AccountType.cash,
+        },
+        balanceGs: m['balance_gs'] as int? ?? 0,
+      );
+
+  String get icon => switch (type) {
+        AccountType.cash => '💵',
+        AccountType.bank => '🏦',
+        AccountType.card => '💳',
+      };
+}
+
+class FinNote {
+  final String id;
+  final String? title;
+  final String? body;
+  final DateTime date;
+
+  const FinNote({required this.id, this.title, this.body, required this.date});
+
+  factory FinNote.fromMap(Map<String, dynamic> m) => FinNote(
+        id: m['id'] as String,
+        title: m['title'] as String?,
+        body: m['body'] as String?,
+        date: DateTime.parse(m['date'] as String),
       );
 }
 

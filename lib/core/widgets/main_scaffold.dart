@@ -18,9 +18,11 @@ class MainScaffold extends StatelessWidget {
     };
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       body: child,
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: idx,
+        backgroundColor: AppColors.carbon.withAlpha(230),
         onTap: (i) {
           switch (i) {
             case 0: context.go('/');

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -11,11 +11,13 @@ import '../../features/clientas/screens/clientas_screen.dart';
 import '../widgets/main_scaffold.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
-  return GoRouter(
+  final notifier = _AuthNotifier();
+
+  final router = GoRouter(
     initialLocation: '/login',
+    refreshListenable: notifier,
     redirect: (context, state) {
-      final session = Supabase.instance.client.auth.currentSession;
-      final isAuth = session != null;
+      final isAuth = Supabase.instance.client.auth.currentSession != null;
       final isLoginRoute = state.matchedLocation == '/login' ||
           state.matchedLocation == '/register';
       if (!isAuth && !isLoginRoute) return '/login';
@@ -36,4 +38,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
+
+  ref.onDispose(() => notifier.dispose());
+  return router;
 });
+
+/// Escucha cambios de sesión de Supabase y notifica al router para redirigir.
+class _AuthNotifier extends ChangeNotifier {
+  late final _sub = Supabase.instance.client.auth.onAuthStateChange.listen((_) {
+    notifyListeners();
+  });
+
+  @override
+  void dispose() {
+    _sub.cancel();
+    super.dispose();
+  }
+}

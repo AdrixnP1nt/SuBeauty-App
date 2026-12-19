@@ -3,6 +3,15 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/theme/app_theme.dart';
 
+String _traducirRegistroError(String msg) {
+  final m = msg.toLowerCase();
+  if (m.contains('already registered') || m.contains('already exists')) return 'Ya existe una cuenta con ese email.';
+  if (m.contains('invalid email')) return 'El formato del email no es válido.';
+  if (m.contains('password') && m.contains('short')) return 'La contraseña debe tener al menos 6 caracteres.';
+  if (m.contains('network') || m.contains('socket') || m.contains('host')) return 'Sin conexión. Verificá tu internet.';
+  return 'Error al crear la cuenta. Intentá de nuevo.';
+}
+
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
 
@@ -28,7 +37,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
       );
       if (mounted) context.go('/');
     } on AuthException catch (e) {
-      setState(() => _error = e.message);
+      setState(() => _error = _traducirRegistroError(e.message));
+    } catch (e) {
+      setState(() => _error = _traducirRegistroError(e.toString()));
     } finally {
       if (mounted) setState(() => _loading = false);
     }

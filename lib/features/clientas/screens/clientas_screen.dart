@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/models/models.dart';
@@ -6,6 +6,8 @@ import '../../../core/supabase/supabase_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/currency.dart';
 import '../../../core/widgets/gs_input.dart';
+import '../../finanzas/screens/finanzas_screen.dart' show monthTransactionsProvider, finAccountsProvider;
+import '../../home/providers/home_providers.dart';
 
 final _profileProvider = FutureProvider<Profile?>((ref) async {
   final uid = Supabase.instance.client.auth.currentUser?.id;
@@ -114,7 +116,7 @@ class _ClientasScreenState extends ConsumerState<ClientasScreen> {
     final servicesAsync = ref.watch(_serviceListProvider);
 
     return Scaffold(
-      backgroundColor: AppColors.cream,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -129,6 +131,10 @@ class _ClientasScreenState extends ConsumerState<ClientasScreen> {
                   _TabChip(label: 'Clientas', selected: _tab == 0, onTap: () => setState(() => _tab = 0)),
                   const SizedBox(width: 8),
                   _TabChip(label: 'Servicios', selected: _tab == 1, onTap: () => setState(() => _tab = 1)),
+                  if (isAdmin) ...[
+                    const SizedBox(width: 8),
+                    _TabChip(label: '⚙️ Admin', selected: _tab == 2, onTap: () => setState(() => _tab = 2)),
+                  ],
                 ]),
               ]),
             ),
@@ -158,7 +164,7 @@ class _ClientasScreenState extends ConsumerState<ClientasScreen> {
                         )).toList(),
                       )),
                     ])
-                  : Column(children: [
+                  : _tab == 1 ? Column(children: [
                       if (isAdmin) Padding(
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                         child: SizedBox(width: double.infinity, child: ElevatedButton(onPressed: () => _openService(), child: const Text('+ Nuevo servicio'))),
@@ -173,7 +179,12 @@ class _ClientasScreenState extends ConsumerState<ClientasScreen> {
                           ),
                         )).toList(),
                       )),
-                    ]),
+                    ])
+                  : _AdminPanel(onAction: () {
+                      ref.invalidate(_clientListProvider);
+                      ref.invalidate(_serviceListProvider);
+                      ref.invalidate(_profileProvider);
+                    }),
             ),
             Padding(
               padding: const EdgeInsets.all(16),
@@ -261,4 +272,125 @@ class _TabChip extends StatelessWidget {
       child: Text(label, style: TextStyle(color: selected ? AppColors.white : AppColors.textDark, fontWeight: FontWeight.w600, fontSize: 13)),
     ),
   );
+}
+
+class _AdminPanel extends ConsumerStatefulWidget {
+  final VoidCallback onAction;
+  const _AdminPanel({required this.onAction});
+  @override
+  ConsumerState<_AdminPanel> createState() => _AdminPanelState();
+}
+
+class _AdminPanelState extends ConsumerState<_AdminPanel> {
+  bool _deleting = false;
+
+  Future<void> _deleteAll(String table, String label) async {
+    // Confirmar escribiendo "ELIMINAR" para evitar borrados accidentales
+    final ctrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => StatefulBuilder(
+        builder: (ctx, setS) => AlertDialog(
+          backgroundColor: Colors.transparent,
+          title: Text('Eliminar $label', style: const TextStyle(color: AppColors.textDark, fontWeight: FontWeight.w700, fontSize: 15)),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text('Esta acción borrará TODOS los registros de "$label" de forma permanente e irreversible.', style: const TextStyle(color: AppColors.textMuted, fontSize: 13)),
+            const SizedBox(height: 12),
+            const Text('Escribí ELIMINAR para confirmar:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textDark)),
+            const SizedBox(height: 8),
+            TextField(
+              controller: ctrl,
+              onChanged: (_) => setS(() {}),
+              decoration: const InputDecoration(
+                hintText: 'ELIMINAR',
+                floatingLabelBehavior: FloatingLabelBehavior.never,
+                isDense: true,
+                contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              ),
+              style: const TextStyle(color: AppColors.textDark, fontWeight: FontWeight.w700),
+            ),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar', style: TextStyle(color: AppColors.textMuted))),
+            TextButton(
+              onPressed: ctrl.text.trim() == 'ELIMINAR' ? () => Navigator.pop(ctx, true) : null,
+              child: Text('Confirmar', style: TextStyle(color: ctrl.text.trim() == 'ELIMINAR' ? AppColors.expense : AppColors.textMuted, fontWeight: FontWeight.w700)),
+            ),
+          ],
+        ),
+      ),
+    );
+    ctrl.dispose();
+    if (ok != true || !mounted) return;
+    setState(() => _deleting = true);
+    try {
+      await supabase.rpc('admin_delete_all', params: {'p_table': table});
+      widget.onAction();
+      ref.invalidate(todayAppointmentsProvider);
+      ref.invalidate(pendingRemindersProvider);
+      ref.invalidate(activeDebtsProvider);
+      final now = DateTime.now();
+      for (var i = 0; i < 12; i++) {
+        ref.invalidate(monthTransactionsProvider(DateTime(now.year, now.month - i)));
+      }
+      ref.invalidate(finAccountsProvider);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$label eliminados.')));
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+    } finally {
+      if (mounted) setState(() => _deleting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = [
+      (icon: Icons.calendar_today, label: 'Agendas (citas)', table: 'appointments', color: AppColors.gold),
+      (icon: Icons.account_balance_wallet, label: 'Finanzas (transacciones)', table: 'transactions', color: AppColors.income),
+      (icon: Icons.receipt_long, label: 'Recordatorios', table: 'payment_reminders', color: AppColors.textMuted),
+      (icon: Icons.money_off, label: 'Deudas', table: 'debts', color: AppColors.expense),
+      (icon: Icons.people, label: 'Clientas', table: 'clients', color: AppColors.gold),
+      (icon: Icons.content_cut, label: 'Servicios', table: 'services', color: AppColors.income),
+      (icon: Icons.note, label: 'Notas financieras', table: 'fin_notes', color: AppColors.textMuted),
+    ];
+
+    return Expanded(
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(14),
+            margin: const EdgeInsets.only(bottom: 16),
+            decoration: BoxDecoration(
+              color: AppColors.expense.withAlpha(20),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.expense.withAlpha(80)),
+            ),
+            child: const Row(children: [
+              Icon(Icons.warning_amber_rounded, color: AppColors.expense),
+              SizedBox(width: 10),
+              Expanded(child: Text('Panel exclusivo del administrador. Las eliminaciones son permanentes.', style: TextStyle(color: AppColors.expense, fontSize: 12, fontWeight: FontWeight.w600))),
+            ]),
+          ),
+          ...items.map((item) => Card(
+            margin: const EdgeInsets.only(bottom: 8),
+            child: ListTile(
+              leading: Icon(item.icon, color: item.color),
+              title: Text(item.label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+              trailing: _deleting
+                  ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                  : IconButton(
+                      icon: const Icon(Icons.delete_outline, size: 20),
+                      color: AppColors.expense,
+                      tooltip: 'Eliminar todo',
+                      onPressed: () => _deleteAll(item.table, item.label),
+                    ),
+            ),
+          )),
+        ],
+      ),
+    );
+  }
 }

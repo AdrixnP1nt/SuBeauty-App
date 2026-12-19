@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'core/widgets/animated_background.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,11 +28,16 @@ class SuBeautyApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(appRouterProvider);
-    return MaterialApp.router(
-      title: 'SuBeauty',
-      theme: AppTheme.theme,
-      routerConfig: router,
-      debugShowCheckedModeBanner: false,
+    return AnimatedBackground(
+      child: MaterialApp.router(
+        title: 'SuBeauty',
+        theme: AppTheme.theme.copyWith(
+          // Todos los scaffolds son transparentes para mostrar el fondo animado
+          scaffoldBackgroundColor: Colors.transparent,
+        ),
+        routerConfig: router,
+        debugShowCheckedModeBanner: false,
+      ),
     );
   }
 }

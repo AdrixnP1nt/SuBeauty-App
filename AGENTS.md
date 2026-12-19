@@ -2,19 +2,22 @@
 
 Stack: **Flutter (Dart) + Supabase**. React Native/Expo eliminado completamente.
 
-## Arranque Obligatorio
-1. `PROMPT_ARQUITECTURA.md` — especificación completa del producto, DB y fases.
-2. `.kiro/steering/reglas-negocio.md` — reglas de moneda, caja real, máquina de estados.
-3. `.kiro/steering/codigo-y-seguridad.md` — build, credenciales, calidad de código Dart.
+## Lectura obligatoria al iniciar
+1. `.kiro/steering/producto.md` — estructura del repo, credenciales, build.
+2. `.kiro/steering/reglas-negocio.md` — Gs., caja real, RPCs, finanzas, panel admin.
+3. `.kiro/steering/codigo-y-seguridad.md` — fondo animado, providers, calidad Dart.
 
-## Reglas No Negociables
-- **Nunca** incluir `service_role_key` en código Dart o repositorio.
-- **Moneda:** Guaraníes (`Gs.`) sin decimales. `int` en Dart, `bigint` en DB.
-- **Caja Real vs Por Cobrar:** recordatorios y deudas no suman al Balance Neto.
-- **Turnos:** siempre via RPC `book_appointment_safe`.
-- **Build:** `flutter build apk --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...`
+## Reglas no negociables
+- Moneda `int` en Dart / `bigint` en DB. `formatGs()` en UI.
+- `Scaffold` siempre `backgroundColor: Colors.transparent`.
+- Turnos siempre vía `book_appointment_safe`.
+- Nunca `service_role_key` en código Dart.
+- Tras borrar datos: invalidar todos los providers afectados.
 
-## Configuración Kiro (`.kiro/`)
-- **Steering:** `producto.md`, `reglas-negocio.md`, `codigo-y-seguridad.md`, `reglas-agente.md`.
-- **Hooks:** `secret-leak-guard.json` (PostToolUse), `workspace-health-check.json` (Stop).
-- **SQL:** migraciones en `supabase/migrations/` siguen siendo válidas.
+## Hooks activos (`.kiro/hooks/`)
+- `secret-leak-guard.json` — PostToolUse en escrituras → detecta `service_role_key`.
+- `workspace-health-check.json` — Stop → verifica estructura.
+
+## Skills disponibles
+- `subeauty-modulo-builder` — reglas de implementación por módulo.
+- `supabase-db-workflow` — esquema, RPCs, tablas, edge functions.
