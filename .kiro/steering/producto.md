@@ -1,26 +1,31 @@
 # SuBeautyAPP — Contexto del Producto
 
-**SuBeautyAPP** es una app móvil a medida para la gestión operativa, financiera, de turnos y cobranzas de una peluquería que opera en **Guaraníes (Gs.)**. Stack: **React Native + Expo (TypeScript estricto) + Supabase (PostgreSQL, RLS, Auth, pg_cron, Edge Functions)**.
+**SuBeautyAPP** es una app móvil a medida para la gestión operativa, financiera, de turnos y cobranzas de una peluquería que opera en **Guaraníes (Gs.)**. Stack: **Flutter (Dart) + Supabase (PostgreSQL, RLS, Auth, Edge Functions)**.
 
 ## Estructura del repositorio
-```text
-apps/salon-app/        # Fase 1: app de la peluquera y admin (expo-router: (auth), (tabs))
-apps/client-app/       # Fase 2: app descargable para clientas
-packages/shared/       # Tipos TS, formateo Gs., validadores Zod compartidos
-supabase/migrations/   # SQL versionado: tablas, RLS, RPCs, crons
-supabase/functions/    # Edge Functions (daily-agenda-push, debt-reminder-push)
+```
+lib/
+  main.dart                     # Inicializa Supabase + Riverpod + GoRouter
+  core/                         # Modelos, tema, router, utils, widgets comunes
+  features/                     # auth, home, agenda, finanzas, clientas
+supabase/
+  migrations/                   # SQL: tablas, RLS, RPCs, seed
+  functions/                    # Edge Functions
 ```
 
-## Documentos maestros (leer antes de implementar)
-- Especificación completa de producto, DB y fases: `PROMPT_ARQUITECTURA.md` (raíz).
-- Plantillas base de código: `.agents/templates/` (`screen-template.tsx`, `supabase-hook-template.ts`, `currency-gs.ts`).
-- Scripts de verificación: `.agents/scripts/check-secrets.ps1` y `.agents/scripts/verify-workspace.ps1`.
+## Credenciales Supabase (compile-time via --dart-define)
+- `SUPABASE_URL`: `https://jmkplkfmhkotiuhxzwoj.supabase.co`
+- `SUPABASE_ANON_KEY`: publishable key (nunca service role en cliente)
 
 ## Reglas no negociables
-- **Moneda:** Guaraníes (`Gs.`) sin decimales. Montos como `bigint` / `number` entero; UI con formato `Gs. 150.000`.
-- **Caja Real vs Por Cobrar:** recordatorios y deudas NO suman al "Total Ganado" hasta existir un pago real (`transactions.type = 'income'`).
-- **Seguridad:** nunca `sb_secret_...` en el cliente móvil; solo `EXPO_PUBLIC_SUPABASE_URL` y `EXPO_PUBLIC_SUPABASE_ANON_KEY`. RLS en toda tabla.
-- **Sesión:** `expo-secure-store` como storage adapter con `persistSession: true` y `autoRefreshToken: true`.
-- **Zona horaria:** `America/Asuncion`; guardar `timestamptz` y capturar `device_recorded_at` del dispositivo.
-- **Turnos:** crear citas siempre vía RPC `book_appointment_safe` (previene solapamientos); nunca insert directo.
-- **Home operativo:** la pestaña `Inicio` es operativa del salón (turnos de hoy, recordatorios, acciones rápidas), no el dashboard contable. El dashboard vive en la pestaña `Finanzas`.
+- **Moneda:** Guaraníes (`Gs.`) sin decimales. Montos como `int` en Dart / `bigint` en DB. UI con `formatGs()`.
+- **Caja Real vs Por Cobrar:** recordatorios y deudas NO suman al Balance Neto hasta existir un pago real.
+- **Seguridad:** nunca `service_role_key` en el cliente. RLS en toda tabla.
+- **Zona horaria:** `America/Asuncion`. Guardar `device_recorded_at` con `DateTime.now().toUtc().toIso8601String()`.
+- **Turnos:** crear citas siempre vía RPC `book_appointment_safe`. Nunca insert directo.
+- **Home operativo:** la pestaña `Inicio` muestra turnos de hoy, recordatorios y deudas activas. El dashboard contable vive en `Finanzas`.
+
+## Build
+```bash
+flutter build apk --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...
+```

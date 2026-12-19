@@ -1,23 +1,43 @@
 # SuBeautyAPP
 
-App móvil para peluquería/salón en Guaraníes (`Gs.`). React Native + Expo (TypeScript estricto) + Supabase (RLS, RPCs, Edge Functions).
+App móvil para peluquería/salón en Guaraníes (`Gs.`). **Flutter + Dart + Supabase**.
 
 ## Estructura
-- `apps/salon-app` — Fase 1: app de peluquera/admin (expo-router: `(auth)`, `(tabs)`).
-- `packages/shared` — tipos DB y utilidades `Gs.` compartidas (Fase 1 y 2).
-- `supabase/migrations` — esquema, RLS, RPCs (`book_appointment_safe`, `complete_appointment`, `apply_debt_payment`, `settle_payment_reminder`, `convert_reminder_to_debt`), seed y cron (comentado hasta desplegar Edge Functions).
-- `supabase/functions` — `daily-agenda-push` y `debt-reminder-push`.
+- `lib/` — código Flutter (main, core, features)
+- `supabase/migrations/` — esquema PostgreSQL, RLS, RPCs, seed
+- `supabase/functions/` — Edge Functions (daily-agenda-push, debt-reminder-push)
+
+## Requisitos
+- Flutter SDK ≥ 3.3.0
+- Dart ≥ 3.3.0
 
 ## Puesta en marcha
-1. Aplicar migraciones en orden (`0001`, `0002`, `0003`) en el proyecto Supabase (SQL Editor o `supabase db push`).
-2. Copiar `.env.example` a `apps/salon-app/.env` con `EXPO_PUBLIC_SUPABASE_URL` y `EXPO_PUBLIC_SUPABASE_ANON_KEY` (publishable key; nunca `sb_secret_...`).
-3. Instalar: `npm install` en la raíz (workspaces).
-4. Ejecutar la app: `npm start --workspace @subeauty/salon-app`.
 
-El primer usuario registrado queda con rol `admin` (trigger `handle_new_user`).
+### 1. Instalar dependencias
+```bash
+flutter pub get
+```
 
-## Verificaciones
-- `npm run check:secrets` — detecta claves privadas expuestas en `apps/` o `packages/`.
-- `npm run typecheck` — TypeScript estricto de shared y salon-app.
+### 2. Aplicar migraciones SQL
+En el SQL Editor de tu proyecto Supabase, ejecutar en orden:
+1. `supabase/migrations/0001_init.sql`
+2. `supabase/migrations/0002_cron_push.sql`
+3. `supabase/migrations/0003_rpc_helpers.sql`
 
-Reglas de negocio detalladas: `PROMPT_ARQUITECTURA.md`, `.kiro/steering/` y `.agents/rules/`.
+### 3. Correr en desarrollo
+```bash
+flutter run \
+  --dart-define=SUPABASE_URL=https://jmkplkfmhkotiuhxzwoj.supabase.co \
+  --dart-define=SUPABASE_ANON_KEY=sb_publishable_-ve3oWvcZAUp9klrDYQOeQ_Uus1vwLW
+```
+
+### 4. Build APK de producción
+```bash
+flutter build apk \
+  --dart-define=SUPABASE_URL=https://jmkplkfmhkotiuhxzwoj.supabase.co \
+  --dart-define=SUPABASE_ANON_KEY=sb_publishable_-ve3oWvcZAUp9klrDYQOeQ_Uus1vwLW
+```
+
+APK en: `build/app/outputs/flutter-apk/app-release.apk`
+
+El primer usuario registrado queda con rol `admin` automáticamente (trigger `handle_new_user`).
