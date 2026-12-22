@@ -34,3 +34,42 @@ final activeDebtsProvider = FutureProvider<List<Debt>>((ref) async {
       .order('created_at', ascending: false);
   return (res as List).map((e) => Debt.fromMap(e as Map<String, dynamic>)).toList();
 });
+
+final nextAppointmentProvider = FutureProvider<Appointment?>((ref) async {
+  final now = DateTime.now().toUtc().toIso8601String();
+  final res = await supabase
+      .from('appointments')
+      .select('*, clients(full_name, nickname)')
+      .eq('status', 'scheduled')
+      .gte('starts_at', now)
+      .order('starts_at')
+      .limit(1);
+  final list = (res as List);
+  if (list.isEmpty) return null;
+  return Appointment.fromMap(list.first as Map<String, dynamic>);
+});
+
+final weekSummaryProvider = FutureProvider<_WeekSummary>((ref) async {
+  final now = DateTime.now();
+  final startOfWeek = startOfDay(now.subtract(Duration(days: now.weekday % 7)));
+  final endOfWeek = startOfWeek.add(const Duration(days: 7));
+  final res = await supabase
+      .from('appointments')
+      .select('id, status, total_amount_gs')
+      .gte('starts_at', startOfWeek.toUtc().toIso8601String())
+      .lt('starts_at', endOfWeek.toUtc().toIso8601String());
+  final list = (res as List).cast<Map<String, dynamic>>();
+  final total = list.length;
+  final completed = list.where((e) => e['status'] == 'completed').length;
+  final revenue = list
+      .where((e) => e['status'] == 'completed')
+      .fold<int>(0, (s, e) => s + (e['total_amount_gs'] as int? ?? 0));
+  return _WeekSummary(total: total, completed: completed, revenue: revenue);
+});
+
+class _WeekSummary {
+  final int total;
+  final int completed;
+  final int revenue;
+  const _WeekSummary({required this.total, required this.completed, required this.revenue});
+}

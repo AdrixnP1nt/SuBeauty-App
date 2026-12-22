@@ -54,6 +54,8 @@ class Client {
   final String? nickname;
   final String? phone;
   final String? notes;
+  final String? hairNotes;
+  final int pendingBalanceGs;
 
   const Client({
     required this.id,
@@ -62,6 +64,8 @@ class Client {
     this.nickname,
     this.phone,
     this.notes,
+    this.hairNotes,
+    this.pendingBalanceGs = 0,
   });
 
   factory Client.fromMap(Map<String, dynamic> m) => Client(
@@ -71,6 +75,8 @@ class Client {
         nickname: m['nickname'] as String?,
         phone: m['phone'] as String?,
         notes: m['notes'] as String?,
+        hairNotes: m['hair_notes'] as String?,
+        pendingBalanceGs: m['pending_balance_gs'] as int? ?? 0,
       );
 
   String get displayName => nickname ?? fullName;
